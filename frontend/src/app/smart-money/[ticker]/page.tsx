@@ -150,17 +150,24 @@ function SmartMoneyDetailContent() {
               <span>&larr;</span> Back to Smart Money Scout
             </Link>
           )}
-          <div className="flex items-center gap-3">
-            <Link href={`/retail/${ticker}${reportDate ? `?date=${reportDate}` : ""}`} className="text-amber-400 hover:text-amber-300 transition-colors">
-              View Retail Momentum Report &rarr;
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={`/retail/${ticker}${reportDate ? `?date=${reportDate}` : ""}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-amber-300 hover:text-white border border-amber-500/30 transition-all"
+            >
+              <span>💬</span> View Retail Momentum Report &rarr;
             </Link>
-            <span className="text-slate-700">|</span>
-            <Link href={`/report/${ticker}${reportDate ? `?date=${reportDate}` : ""}`} className="text-indigo-400 hover:text-indigo-300 transition-colors">
-              View Unified Master Report &rarr;
+            <Link
+              href={`/report/${ticker}${reportDate ? `?date=${reportDate}` : ""}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 hover:text-white border border-indigo-500/40 transition-all"
+            >
+              <span>🎯</span> View Unified Master Report &rarr;
             </Link>
-            <span className="text-slate-700">|</span>
-            <Link href="/synthesis" className="text-purple-400 hover:text-purple-300 transition-colors">
-              View Synthesis Matrix &rarr;
+            <Link
+              href={`/analytics?ticker=${ticker}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 transition-all"
+            >
+              <span>📊</span> Trajectory & Analytics &rarr;
             </Link>
           </div>
         </div>
@@ -377,8 +384,41 @@ function SmartMoneyDetailContent() {
 
               {/* Inflow View */}
               {flowTab === "inflow" && (
-                <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 sm:p-8 backdrop-blur-sm">
-                  <div className="flex items-center justify-between mb-4">
+                <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 sm:p-8 backdrop-blur-sm space-y-6">
+                  {/* Summary Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
+                      <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Buying Insiders & Lawmakers</span>
+                      <span className="text-xs font-semibold text-slate-200">
+                        {report.top_buyer_summary || "Multiple corporate insiders & lawmakers"}
+                      </span>
+                    </div>
+                    <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
+                      <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Total Disclosed Purchases</span>
+                      <span className="text-xs font-bold text-emerald-400 font-mono">
+                        {report.total_buy_volume && report.total_buy_volume > 0
+                          ? `$${(report.total_buy_volume / 1e6).toFixed(1)}M+ Accumulated`
+                          : `${report.inflow_ledger?.length || 0} Disclosed Purchases`}
+                      </span>
+                    </div>
+                    <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
+                      <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">
+                        {report.catalyst_horizon ? "Projected Horizon & Tier" : "Conviction Tier"}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-bold text-purple-300">
+                          {report.conviction_tier || "Institutional Inflow"}
+                        </span>
+                        {report.catalyst_horizon && (
+                          <span className="text-xs font-bold text-amber-300 font-mono">
+                            &bull; ⏳ {report.catalyst_horizon}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
                     <h2 className="text-sm font-bold text-white flex items-center gap-2">
                       <span>🟢</span> Smart Money Inflow Ledger
                     </h2>
@@ -392,7 +432,7 @@ function SmartMoneyDetailContent() {
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="border-b border-slate-800/80 text-slate-400 font-semibold">
-                            <th className="py-2.5 px-3">Type</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap min-w-[100px]">Type</th>
                             <th className="py-2.5 px-3">Buyer / Politician</th>
                             <th className="py-2.5 px-3">Role / Chamber</th>
                             <th className="py-2.5 px-3">Committee</th>
@@ -407,13 +447,13 @@ function SmartMoneyDetailContent() {
                             const isCongress = row.type?.toLowerCase().includes("congress") || row.role?.toLowerCase().includes("house") || row.role?.toLowerCase().includes("senate");
                             return (
                               <tr key={i} className="hover:bg-slate-800/20 transition-colors">
-                                <td className="py-3 px-3 font-semibold text-slate-300">
+                                <td className="py-3 px-3 font-semibold text-slate-300 whitespace-nowrap">
                                   {isCongress ? (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium">
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium whitespace-nowrap">
                                       🏛️ Congress
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium whitespace-nowrap">
                                       👔 Insider
                                     </span>
                                   )}
@@ -486,7 +526,7 @@ function SmartMoneyDetailContent() {
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
                         <tr className="border-b border-slate-800/80 text-slate-400 font-semibold">
-                          <th className="py-2.5 px-3">Type</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap min-w-[100px]">Type</th>
                           <th className="py-2.5 px-3">Seller / Politician</th>
                           <th className="py-2.5 px-3">Role / Title</th>
                           <th className="py-2.5 px-3">Sale Price Range</th>
@@ -501,13 +541,13 @@ function SmartMoneyDetailContent() {
                           const isCongress = row.type?.toLowerCase().includes("congress") || row.role?.toLowerCase().includes("house") || row.role?.toLowerCase().includes("senate");
                           return (
                             <tr key={i} className="hover:bg-slate-800/20 transition-colors">
-                              <td className="py-3 px-3 font-semibold text-slate-300">
+                              <td className="py-3 px-3 font-semibold text-slate-300 whitespace-nowrap">
                                 {isCongress ? (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium">
+                                  <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium whitespace-nowrap">
                                     🏛️ Congress
                                   </span>
                                 ) : (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium">
+                                  <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium whitespace-nowrap">
                                     👔 Insider
                                   </span>
                                 )}

@@ -198,7 +198,7 @@ export default function SmartMoneyPage() {
 
                   {/* Pricing Overview */}
                   {c.current_price !== null && (
-                    <div className="bg-slate-950/50 border border-slate-850 rounded-xl p-3 mb-4 flex justify-between items-center text-sm">
+                    <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-3 mb-4 flex justify-between items-center text-sm">
                       <div>
                         <span className="text-slate-500 block text-[10px] font-bold uppercase tracking-wider">Live Price</span>
                         <span className="text-slate-200 font-extrabold text-base">${c.current_price.toFixed(2)}</span>

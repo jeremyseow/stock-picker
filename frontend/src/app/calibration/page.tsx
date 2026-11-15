@@ -456,12 +456,12 @@ export default function CalibrationPage() {
                     const hasT5 = arch.t5_win_rate !== null && arch.t5_win_rate !== undefined;
 
                     const renderIcon = () => {
-                      if (arch.archetype === "The Rocket") return <span className="text-purple-400">🚀</span>;
-                      if (arch.archetype === "Silent Accumulation") return <span className="text-emerald-400">🤫</span>;
+                      if (arch.archetype === "The Rocket") return <span className="text-emerald-400">🚀</span>;
+                      if (arch.archetype === "Silent Accumulation") return <span className="text-purple-400">🕵️‍♂️</span>;
                       if (arch.archetype === "The Retail Trap") {
                         return <RetailTrapIcon className="w-4 h-4 text-rose-400 shrink-0" />;
                       }
-                      return <span className="text-slate-400">📢</span>;
+                      return <span className="text-slate-400">😴</span>;
                     };
 
                     return (
@@ -547,7 +547,7 @@ export default function CalibrationPage() {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-slate-300 text-[11px]">
                     <div className="p-2.5 rounded-lg bg-slate-900/50 border border-slate-800/60 space-y-1">
-                      <div className="font-bold text-purple-300 flex items-center gap-1.5">
+                      <div className="font-bold text-emerald-300 flex items-center gap-1.5">
                         <span>🚀</span> The Rocket
                       </div>
                       <p className="text-slate-400 leading-snug">
@@ -556,8 +556,8 @@ export default function CalibrationPage() {
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-slate-900/50 border border-slate-800/60 space-y-1">
-                      <div className="font-bold text-emerald-300 flex items-center gap-1.5">
-                        <span>🤫</span> Silent Accumulation
+                      <div className="font-bold text-purple-300 flex items-center gap-1.5">
+                        <span>🕵️‍♂️</span> Silent Accumulation
                       </div>
                       <p className="text-slate-400 leading-snug">
                         Stealth institutional accumulation with dormant retail hype (&lt;10 mentions). Maximum asymmetric pre-discovery edge.
@@ -576,7 +576,7 @@ export default function CalibrationPage() {
 
                     <div className="p-2.5 rounded-lg bg-slate-900/50 border border-slate-800/60 space-y-1">
                       <div className="font-bold text-slate-300 flex items-center gap-1.5">
-                        <span>📢</span> Market Noise
+                        <span>😴</span> Market Noise
                       </div>
                       <p className="text-slate-400 leading-snug">
                         Neutral baseline: sub-threshold conviction without institutional edge. Pass to avoid dead money consolidation.

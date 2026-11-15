@@ -373,7 +373,8 @@ async def get_ticker_history(db: AsyncSession, ticker: str):
         attach_or_create(opt, "options")
 
     history_points = []
-    for b in all_buckets:
+    seen_point_ids = set()
+    for idx, b in enumerate(all_buckets):
         core = b["core"]
         retail = b["retail"]
         smart = b["smart"]
@@ -464,14 +465,20 @@ async def get_ticker_history(db: AsyncSession, ticker: str):
             or "Track quarterly filings and market signals."
         )
 
-        point_id = (
-            (retail and retail.id)
+        base_id = (
+            (core and core.id)
+            or (synthesis and synthesis.id)
+            or (retail and retail.id)
             or (smart and smart.id)
             or (options and options.id)
-            or (core and core.id)
-            or (synthesis and synthesis.id)
-            or 0
+            or (idx + 1)
         )
+        point_id = base_id
+        counter = 1
+        while point_id in seen_point_ids:
+            point_id = base_id * 1000 + counter
+            counter += 1
+        seen_point_ids.add(point_id)
 
         run_date = (
             (core and core.date)

@@ -58,9 +58,9 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
     }
     if (arch.includes("silent") || arch.includes("accumulation") || arch.includes("stealth")) {
       return {
-        badge: "bg-blue-500/10 text-blue-400 border-blue-500/30",
-        dot: "bg-blue-500 ring-blue-500/30",
-        icon: "🤫",
+        badge: "bg-purple-500/10 text-purple-400 border-purple-500/30",
+        dot: "bg-purple-500 ring-purple-500/30",
+        icon: "🕵️‍♂️",
         label: "Silent Accumulation",
         desc: "Early Inflow / Stealth",
       };
@@ -77,7 +77,7 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
     return {
       badge: "bg-slate-500/10 text-slate-400 border-slate-500/30",
       dot: "bg-slate-500 ring-slate-500/30",
-      icon: "💤",
+      icon: "😴",
       label: "Market Noise",
       desc: "Low Conviction / Indifferent Flow",
     };
@@ -146,7 +146,7 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
             const isLatest = idx === history.length - 1;
 
             return (
-              <div key={item.id} className="relative group">
+              <div key={`${item.id}-${item.date || idx}-${idx}`} className="relative group">
                 {/* Node indicator */}
                 <div
                   className={`absolute -left-[30px] sm:-left-[35px] top-1.5 w-4 h-4 rounded-full ring-4 ${

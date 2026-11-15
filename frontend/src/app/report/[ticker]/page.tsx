@@ -249,7 +249,7 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
     switch (archetype) {
       case "The Rocket":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
             🚀 The Rocket (Full Alignment)
           </span>
         );
@@ -261,14 +261,14 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
         );
       case "Silent Accumulation":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-            🤫 Silent Accumulation (Stealth Entry)
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">
+            🕵️‍♂️ Silent Accumulation (Stealth Entry)
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-slate-500/20 text-slate-300 border border-slate-500/40">
-            📢 Market Noise
+            😴 Market Noise
           </span>
         );
     }
@@ -338,8 +338,8 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-800/60">
             <div>
               <div className="flex flex-wrap items-center gap-2.5 mb-2">
-                <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
-                  ⚡ Unified Master Report
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                  <span>🎯</span> Unified Master Report
                 </span>
                 {reportDate && (
                   <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
@@ -650,19 +650,32 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
                 <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
                   <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Buying Insiders & Lawmakers</span>
                   <span className="text-xs font-semibold text-slate-200">
-                    {smOverlay.top_buyer_summary || "Multiple executive & lawmaker filings"}
+                    {smOverlay.top_buyer_summary || "Multiple corporate insiders & lawmakers"}
                   </span>
                 </div>
                 <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
-                  <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Conviction Tier</span>
-                  <span className="text-xs font-bold text-purple-300">{smOverlay.conviction_tier}</span>
+                  <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Total Disclosed Purchases</span>
+                  <span className="text-xs font-bold text-emerald-400 font-mono">
+                    {smOverlay.total_buy_volume && smOverlay.total_buy_volume > 0
+                      ? `$${(smOverlay.total_buy_volume / 1e6).toFixed(1)}M+ Accumulated`
+                      : `${smOverlay.inflow_ledger.length} Disclosed Purchases`}
+                  </span>
                 </div>
-                {smOverlay.catalyst_horizon && (
-                  <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
-                    <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">Projected Horizon</span>
-                    <span className="text-xs font-bold text-amber-300">⏳ {smOverlay.catalyst_horizon}</span>
+                <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-xl">
+                  <span className="text-[10px] text-slate-500 uppercase font-black block mb-1">
+                    {smOverlay.catalyst_horizon ? "Projected Horizon & Tier" : "Conviction Tier"}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold text-purple-300">
+                      {smOverlay.conviction_tier || "Institutional Inflow"}
+                    </span>
+                    {smOverlay.catalyst_horizon && (
+                      <span className="text-xs font-bold text-amber-300 font-mono">
+                        &bull; ⏳ {smOverlay.catalyst_horizon}
+                      </span>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Actionable Thesis Callout */}
@@ -682,13 +695,13 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
                 <table className="w-full text-left text-xs">
                   <thead className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-2">
                     <tr>
-                      <th className="py-2">Date</th>
-                      <th className="py-2">Buyer / Politician</th>
-                      <th className="py-2">Role / Chamber</th>
-                      <th className="py-2">Committee</th>
-                      <th className="py-2">Trade Price</th>
-                      <th className="py-2">Shares</th>
-                      <th className="py-2 text-right">Value</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Date</th>
+                      <th className="py-2.5 px-3">Buyer / Politician</th>
+                      <th className="py-2.5 px-3">Role / Chamber</th>
+                      <th className="py-2.5 px-3">Committee</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Trade Price</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap text-right">Shares</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Value</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
@@ -696,28 +709,28 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
                       const isCongress = item.type?.toLowerCase().includes("congress") || item.role?.toLowerCase().includes("house") || item.role?.toLowerCase().includes("senate");
                       return (
                         <tr key={idx} className="hover:bg-slate-950/40 transition-colors">
-                          <td className="py-2.5 text-slate-400 font-mono">{item.date || "N/A"}</td>
-                          <td className="py-2.5 font-bold text-white">
-                            <div className="flex items-center gap-1.5">
+                          <td className="py-2.5 px-3 text-slate-400 font-mono whitespace-nowrap">{item.date || "N/A"}</td>
+                          <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
                               {isCongress ? (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium">
+                                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium whitespace-nowrap shrink-0">
                                   🏛️ Congress
                                 </span>
                               ) : (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
+                                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium whitespace-nowrap shrink-0">
                                   👔 Insider
                                 </span>
                               )}
                               <span>{item.name || (item as any).buyer || "Executive"}</span>
                             </div>
                           </td>
-                          <td className="py-2.5 text-slate-300">{item.role || "Officer"}</td>
-                          <td className="py-2.5 text-slate-300">{item.committee || "-"}</td>
-                          <td className="py-2.5 font-bold text-indigo-300 font-mono">{item.price || "N/A"}</td>
-                          <td className="py-2.5 text-slate-300 font-mono">
+                          <td className="py-2.5 px-3 text-slate-300">{item.role || "Officer"}</td>
+                          <td className="py-2.5 px-3 text-slate-300">{item.committee || "-"}</td>
+                          <td className="py-2.5 px-3 font-bold text-indigo-300 font-mono whitespace-nowrap">{item.price || "N/A"}</td>
+                          <td className="py-2.5 px-3 text-slate-300 font-mono text-right whitespace-nowrap">
                             {item.shares ? item.shares.toLocaleString() : "-"}
                           </td>
-                          <td className="py-2.5 text-right font-black text-emerald-400 font-mono">
+                          <td className="py-2.5 px-3 text-right font-black text-emerald-400 font-mono whitespace-nowrap">
                             {item.amount || (item as any).value || "-"}
                           </td>
                         </tr>
@@ -774,42 +787,42 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
                 <table className="w-full text-left text-xs">
                   <thead className="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-2">
                     <tr>
-                      <th className="py-2">Filing Date</th>
-                      <th className="py-2">Seller / Politician</th>
-                      <th className="py-2">Role / Title</th>
-                      <th className="py-2">Sale Price Range</th>
-                      <th className="py-2 text-right">Shares Sold</th>
-                      <th className="py-2 text-right">Value Liquidated</th>
-                      <th className="py-2 pl-4">Filing Details</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Filing Date</th>
+                      <th className="py-2.5 px-3">Seller / Politician</th>
+                      <th className="py-2.5 px-3">Role / Title</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Sale Price Range</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Shares Sold</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Value Liquidated</th>
+                      <th className="py-2.5 px-3 pl-4">Filing Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60">
                     {smOverlay.outflow_ledger.map((item, idx) => (
                       <tr key={idx} className="hover:bg-slate-950/40 transition-colors">
-                        <td className="py-2.5 text-slate-400 font-mono">{item.date || "N/A"}</td>
-                        <td className="py-2.5 font-bold text-white">
-                          <div className="flex items-center gap-1.5">
+                        <td className="py-2.5 px-3 text-slate-400 font-mono whitespace-nowrap">{item.date || "N/A"}</td>
+                        <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
+                          <div className="flex items-center gap-1.5 whitespace-nowrap">
                             {item.type?.toLowerCase().includes("congress") ? (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium">
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30 font-medium whitespace-nowrap shrink-0">
                                 🏛️ Congress
                               </span>
                             ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium">
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 font-medium whitespace-nowrap shrink-0">
                                 👔 Insider
                               </span>
                             )}
                             <span>{item.seller || "Insider"}</span>
                           </div>
                         </td>
-                        <td className="py-2.5 text-slate-300">{item.role || "Officer"}</td>
-                        <td className="py-2.5 font-bold text-amber-300 font-mono">{item.price || "N/A"}</td>
-                        <td className="py-2.5 text-right text-slate-300 font-mono font-bold">
+                        <td className="py-2.5 px-3 text-slate-300">{item.role || "Officer"}</td>
+                        <td className="py-2.5 px-3 font-bold text-amber-300 font-mono whitespace-nowrap">{item.price || "N/A"}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-300 font-mono font-bold whitespace-nowrap">
                           {item.shares ? item.shares.toLocaleString() : "-"}
                         </td>
-                        <td className="py-2.5 text-right font-black text-rose-400 font-mono">
+                        <td className="py-2.5 px-3 text-right font-black text-rose-400 font-mono whitespace-nowrap">
                           {item.value || "-"}
                         </td>
-                        <td className="py-2.5 pl-4 text-slate-400 text-[11px] font-sans">
+                        <td className="py-2.5 px-3 pl-4 text-slate-400 text-[11px] font-sans">
                           {item.details || "Sale"}
                         </td>
                       </tr>
@@ -897,7 +910,7 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
           ) : (
             <div className="p-6 rounded-2xl bg-slate-900/30 border border-slate-800/80 text-center">
               <p className="text-xs text-slate-400 italic">
-                🤫 Silent Accumulation: Near-zero discussion on Reddit (r/wallstreetbets, r/stocks, r/ValueInvesting). Maximum pre-catalyst timing edge.
+                🕵️‍♂️ Silent Accumulation: Near-zero discussion on Reddit (r/wallstreetbets, r/stocks, r/ValueInvesting). Maximum pre-catalyst timing edge.
               </p>
             </div>
           )}

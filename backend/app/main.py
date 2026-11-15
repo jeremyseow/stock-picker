@@ -337,7 +337,10 @@ async def get_ticker_report(
             "has_outflow": len(outflow_ledger) > 0,
             "rank": smart_money_rep.rank if smart_money_rep else None,
             "conviction_score": smart_money_rep.conviction_score if smart_money_rep else 0.0,
-            "conviction_tier": smart_money_rep.conviction_tier if smart_money_rep else ("Institutional Inflow" if len(inflow_ledger) > 0 else ("Heavy Selling" if len(outflow_ledger) > 0 else "No Cluster")),
+            "conviction_tier": smart_money_rep.conviction_tier if smart_money_rep else (
+                "High Conviction Inflow" if (total_buy_volume >= 1_000_000 or len(inflow_ledger) >= 5)
+                else ("Institutional Inflow" if len(inflow_ledger) > 0 else ("Heavy Selling" if len(outflow_ledger) > 0 else "No Cluster"))
+            ),
             "cluster_count": smart_money_rep.cluster_count if smart_money_rep else len(inflow_ledger),
             "total_buy_volume": total_buy_volume,
             "total_sell_volume": total_sell_volume,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
@@ -23,6 +23,36 @@ function AnalyticsContent() {
   const [loadingTickers, setLoadingTickers] = useState<boolean>(true);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
+  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
+  const [tickerSearch, setTickerSearch] = useState<string>("");
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown on click outside or Escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    if (isDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDropdownOpen]);
+
+  const filteredTickers = tickers.filter((t) =>
+    t.toLowerCase().includes(tickerSearch.trim().toLowerCase())
+  );
 
   // 1. Fetch available tickers
   useEffect(() => {
@@ -132,22 +162,87 @@ function AnalyticsContent() {
 
           {/* Ticker Selector */}
           <div className="flex items-center gap-3">
-            <label htmlFor="ticker-select" className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
               Select Ticker:
             </label>
-            <select
-              id="ticker-select"
-              value={selectedTicker}
-              onChange={(e) => handleSelectTicker(e.target.value)}
-              disabled={loadingTickers || tickers.length === 0}
-              className="bg-slate-900 border border-slate-700/80 rounded-xl px-4 py-2.5 text-sm font-black text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 cursor-pointer shadow-lg tracking-wide"
-            >
-              {tickers.map((t) => (
-                <option key={t} value={t} className="bg-slate-900 text-white font-bold">
-                  ${t}
-                </option>
-              ))}
-            </select>
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsDropdownOpen((prev) => !prev)}
+                disabled={loadingTickers || tickers.length === 0}
+                className="bg-slate-900 border border-slate-700/80 hover:border-slate-600 rounded-xl px-4 py-2.5 text-sm font-black text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 cursor-pointer shadow-lg tracking-wide flex items-center justify-between gap-3 min-w-[130px] transition-colors"
+                aria-expanded={isDropdownOpen}
+                aria-haspopup="listbox"
+              >
+                <span>${selectedTicker || "—"}</span>
+                <svg
+                  className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
+                    isDropdownOpen ? "rotate-180 text-indigo-400" : ""
+                  }`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {isDropdownOpen && (
+                <div className="absolute right-0 mt-2 z-50 w-48 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden backdrop-blur-md">
+                  {tickers.length > 6 && (
+                    <div className="p-2 border-b border-slate-800 bg-slate-950/60">
+                      <input
+                        type="text"
+                        value={tickerSearch}
+                        onChange={(e) => setTickerSearch(e.target.value)}
+                        placeholder="Search ticker..."
+                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                        autoFocus
+                      />
+                    </div>
+                  )}
+
+                  <div
+                    style={{
+                      scrollbarWidth: "thin",
+                      scrollbarColor: "#334155 #0f172a",
+                    }}
+                    className="max-h-60 overflow-y-auto divide-y divide-slate-800/40 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-900 [&::-webkit-scrollbar-thumb]:bg-slate-700 hover:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full"
+                    role="listbox"
+                  >
+                    {filteredTickers.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-slate-500 italic text-center">
+                        No tickers found
+                      </div>
+                    ) : (
+                      filteredTickers.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            handleSelectTicker(t);
+                            setIsDropdownOpen(false);
+                            setTickerSearch("");
+                          }}
+                          className={`w-full text-left px-4 py-2.5 text-xs font-bold transition-colors flex items-center justify-between ${
+                            t === selectedTicker
+                              ? "bg-indigo-600/20 text-indigo-300 font-black"
+                              : "text-slate-200 hover:bg-slate-800/80 hover:text-white"
+                          }`}
+                          role="option"
+                          aria-selected={t === selectedTicker}
+                        >
+                          <span>${t}</span>
+                          {t === selectedTicker && (
+                            <span className="text-indigo-400 text-xs font-bold">✓</span>
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

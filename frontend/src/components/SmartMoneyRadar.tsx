@@ -101,7 +101,7 @@ export default function SmartMoneyRadar({ verdict, insiderData }: SmartMoneyRada
     const text = (v || "").toLowerCase();
     if (text.includes("no form 4") || text.includes("no data") || text.includes("neutral")) {
       return {
-        badge: "bg-slate-850 text-slate-300 border-slate-700",
+        badge: "bg-slate-900 text-slate-300 border-slate-700",
         indicator: "📋",
       };
     }
@@ -186,7 +186,7 @@ export default function SmartMoneyRadar({ verdict, insiderData }: SmartMoneyRada
         ) : (
           <>
             {/* 6-Month Flow Gauge Card */}
-            <div className="bg-slate-950/50 border border-slate-850 rounded-xl p-5">
+            <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   6-Month Aggregate Executive Flow
@@ -229,7 +229,7 @@ export default function SmartMoneyRadar({ verdict, insiderData }: SmartMoneyRada
               </div>
 
               {/* Summary Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-850 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4 pt-4 border-t border-slate-800 text-xs">
                 <div>
                   <span className="text-slate-400 text-[10px] font-bold uppercase block mb-0.5">
                     Insider Buying (6m)

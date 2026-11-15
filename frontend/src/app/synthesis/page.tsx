@@ -116,7 +116,7 @@ export default function SynthesisPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 pb-6 border-b border-slate-800/80">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20 mb-3">
-              <span>⚡</span> Cross-Engine Synthesis Hub
+              <span>🔮</span> Engine 3: Cross-Engine Synthesis Matrix
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
               Market Divergence & Archetype Matrix
@@ -148,7 +148,7 @@ export default function SynthesisPage() {
               href="/stats"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-purple-300 hover:text-white border border-purple-500/30 transition-all shadow-lg shadow-purple-500/5"
             >
-              <span>📊</span> Historical Synthesis Archive &rarr;
+              <span>📅</span> Historical Synthesis Archive &rarr;
             </Link>
           </div>
         </div>
@@ -266,7 +266,7 @@ export default function SynthesisPage() {
                 <div className="p-3.5 rounded-xl bg-slate-950/40 border border-slate-800/40">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-bold text-indigo-400 flex items-center gap-1.5">
-                      <span>📱</span> Engine 1: Retail Momentum
+                      <span>💬</span> Engine 1: Retail Momentum
                     </span>
                     {r.retail_rank && (
                       <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold">

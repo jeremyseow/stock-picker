@@ -62,7 +62,7 @@ export default function SentimentTrajectoryTimeline({ data }: SentimentTrajector
         {data.map((item, idx) => {
           const dateStr = item.date.split("T")[0];
           return (
-            <div key={item.id || idx} className="relative group">
+            <div key={`${item.id}-${item.date || idx}-${idx}`} className="relative group">
               {/* Timeline Dot */}
               <div className="absolute -left-[27px] top-1.5 w-3 h-3 rounded-full bg-indigo-500 border-2 border-slate-950 group-hover:scale-125 transition-transform" />
 

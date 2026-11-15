@@ -247,7 +247,7 @@ export default function HistoricalReportsPage() {
     switch (archetype) {
       case "The Rocket":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
             🚀 The Rocket
           </span>
         );
@@ -259,14 +259,14 @@ export default function HistoricalReportsPage() {
         );
       case "Silent Accumulation":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-            🤫 Silent Accumulation
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">
+            🕵️‍♂️ Silent Accumulation
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-black bg-slate-500/20 text-slate-300 border border-slate-500/40">
-            📢 Market Noise
+            😴 Market Noise
           </span>
         );
     }
@@ -329,7 +329,7 @@ export default function HistoricalReportsPage() {
                 : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-900"
             }`}
           >
-            📊 Retail Momentum
+            💬 Retail Momentum
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                 activeTab === "retail" ? "bg-indigo-800 text-white" : "bg-slate-800 text-slate-400"
@@ -369,7 +369,7 @@ export default function HistoricalReportsPage() {
                 : "bg-slate-900/60 text-slate-400 hover:text-white hover:bg-slate-900"
             }`}
           >
-            ⚡ Synthesis Matrix
+            🔮 Synthesis Matrix
             <span
               className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                 activeTab === "synthesis" ? "bg-indigo-800 text-white" : "bg-slate-800 text-slate-400"
@@ -818,9 +818,9 @@ export default function HistoricalReportsPage() {
                             ) : arch === "The Rocket" ? (
                               <span>🚀</span>
                             ) : arch === "Silent Accumulation" ? (
-                              <span>🤫</span>
+                              <span>🕵️‍♂️</span>
                             ) : (
-                              <span>📢</span>
+                              <span>😴</span>
                             )}
                             {arch}
                             <span

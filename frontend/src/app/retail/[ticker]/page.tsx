@@ -200,7 +200,7 @@ function RetailDetailContent({ params }: { params: Promise<{ ticker: string }> }
               href={`/report/${report.ticker}${reportDate ? `?date=${reportDate}` : ""}`}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 hover:text-white border border-indigo-500/40 transition-all"
             >
-              <span>⚡</span> View Unified Master Report &rarr;
+              <span>🎯</span> View Unified Master Report &rarr;
             </Link>
             <Link
               href={`/analytics?ticker=${report.ticker}`}

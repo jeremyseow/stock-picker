@@ -21,7 +21,7 @@ export default function ActionableInsightsLog({ data }: ActionableInsightsLogPro
           const dateStr = item.date.split("T")[0];
           return (
             <div
-              key={item.id || idx}
+              key={`${item.id}-${item.date || idx}-${idx}`}
               className="bg-slate-950/50 border border-slate-800/70 rounded-xl p-4 flex flex-col justify-between"
             >
               <div>

@@ -130,7 +130,7 @@ export default function Home() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 pb-6 border-b border-slate-800/80">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 mb-3">
-              <span>📱</span> Engine 1: Retail Momentum Scout
+              <span>💬</span> Engine 1: Retail Momentum Scout
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
               Trending Reddit Stocks
@@ -242,7 +242,7 @@ export default function Home() {
 
                   {/* Financial Quick Glance */}
                   {t.current_price !== null && (
-                    <div className="bg-slate-950/50 border border-slate-850 rounded-xl p-3 mb-6 flex justify-between items-center text-sm">
+                    <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-3 mb-6 flex justify-between items-center text-sm">
                       <div>
                         <span className="text-slate-500 block text-[10px] font-bold uppercase tracking-wider">Live Price</span>
                         <span className="text-slate-200 font-extrabold text-base">${t.current_price.toFixed(2)}</span>
