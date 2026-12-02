@@ -77,6 +77,11 @@ graph TD
         CALIB_DB --> API
         PORT_POS --> API
         PORT_SNAP --> API
+        API <--> AGENT_PROXY["Research Agent Proxy<br/>agent_proxy.py"]
+    end
+
+    subgraph EXTERNAL_AGENT["External Conversational Agent"]
+        AGENT_PROXY <-->|HTTP /chat & /chat/sessions| AGENT_ROUTER["Agent Router Service<br/>localhost:8001"]
     end
 
     subgraph FRONTEND["Frontend Dashboard (Next.js)"]
@@ -84,7 +89,7 @@ graph TD
         API --> SM["Smart Money Inflow Feed<br/>/smart-money"]
         API --> SYN_PAGE["Synthesis Matrix<br/>/synthesis"]
         API --> HIST["Historical Archives<br/>/stats"]
-        API --> MASTER_REP["Unified Master Equity Report<br/>/report/:ticker"]
+        API --> MASTER_REP["Unified Master Equity Report<br/>/report/:ticker + Research Agent Drawer"]
         API --> CALIB_PAGE["Model Calibration & Scorecard<br/>/calibration"]
         API --> PORT_PAGE["Paper Trading Portfolio<br/>/portfolio"]
         API --> ANALYTICS["Ticker Analytics & Archetype Lifecycle<br/>/analytics"]
@@ -100,6 +105,7 @@ stock-picker/
 ├── backend/
 │   ├── app/
 │   │   ├── agent.py                 # Pydantic AI agent for retail reports & trajectory meta-analyses
+│   │   ├── agent_proxy.py           # FastAPI proxy (/api/agent/*), toggleable ticker context serializer & Agent Router client
 │   │   ├── backtest_engine.py       # Walk-forward alpha computation (T+5, T+15, T+30 vs SPY) & live maturation tracker
 │   │   ├── core_intel_engine.py     # Decoupled Core Equity Intelligence researcher & 6-hr cache
 │   │   ├── crud.py                  # Async SQLAlchemy CRUD operations & multi-table date aggregation
@@ -128,6 +134,7 @@ stock-picker/
 │   │   ├── reset_and_run.py         # Full database wipe & end-to-end multi-engine execution
 │   │   └── run_portfolio_bootstrap.py # Historical simulation bootstrap for paper trading ledger
 │   ├── tests/
+│   │   ├── test_agent_proxy.py      # Unit & API tests for ticker context builder, delimiter stripping, and Agent Router proxy
 │   │   ├── test_analytics_api.py    # Async integration tests for dates & analytics endpoints
 │   │   ├── test_api_endpoints.py    # Symmetrical namespaced endpoints (/api/retail, /api/master, /api/smart-money)
 │   │   ├── test_core_intel_and_tabs.py # Tests for Core Intel caching, candidate deduplication, & historical tab APIs
@@ -162,6 +169,7 @@ stock-picker/
 │   │   │   └── report/[ticker]/     # Unified Master Report: Contrarian Playbook + Core Intel + Institutional Capital Flow (Inflow & Outflow Ledgers) + Options Flow Card
 │   │   ├── components/
 │   │   │   ├── Navbar.tsx           # Persistent top navigation bar across all 7 sections
+│   │   │   ├── ResearchAgentDrawer.tsx # Slide-over conversational Research Agent drawer with toggleable context checkboxes & Markdown replies
 │   │   │   ├── PortfolioEquityChart.tsx # Interactive SVG equity curve comparing Portfolio return % against SPY benchmark
 │   │   │   ├── ActivePositionsTable.tsx # Live active holdings table with real-time PnL and manual "Close Now" button
 │   │   │   ├── TradeJournalTable.tsx    # Comprehensive closed trade audit ledger with exit reasons, return %, and SPY alpha %
@@ -211,6 +219,9 @@ stock-picker/
 9. **Normalized Overlays & Cross-Engine Trajectory Unification**:
    - *Choice*: `core_equity_reports` is the canonical owner of corporate fundamentals, ground truth status, SEC disclosures, and risk profiles, linking to `core_equity_raw` via `core_raw_id`. Specialized report overlays (`retail_sentiment_reports`, `smart_money_reports`, `options_whale_reports`) reference `core_intel_id` and their respective discovery ticker FKs without duplicating columns. Multi-run trajectory analytics (`/api/analytics/ticker/{ticker}`) unify historical pipeline runs across all discovery engines and cross-engine synthesis states.
    - *Trade-off*: Requires `selectin` / relational joins cleanly encapsulated in ORM models, guaranteeing cross-engine consistency, zero data drift across tables, and lossless AI meta-analysis.
+10. **Decoupled Conversational Research Agent via Backend Proxy (`agent_proxy.py`)**:
+   - *Choice*: Proxies conversational follow-up research from the Unified Master Report's slide-over `ResearchAgentDrawer` through `/api/agent/*` to an external `agent-router` service (`AGENT_ROUTER_URL`, default `http://localhost:8001`). The backend serializes only user-checked report sections (`synthesis`, `core`, `smart_money`, `retail`, `options`, `valuation_news`) into `agent-router`'s optional ephemeral `context` field on `POST /chat` (injected into the Router Agent's system prompt without polluting `chat_messages`), using deterministic resumable sessions (`stockpicker-{TICKER}`).
+   - *Trade-off*: Keeps browser clients isolated from external service URLs and preserves clean, human-readable chat transcripts across both apps while supporting live web-search verification and graceful offline degradation when `agent-router` is stopped.
 
 ---
 
@@ -244,6 +255,9 @@ stock-picker/
    # Optional: Telegram Daily Digest Alerts (leave blank to disable)
    TELEGRAM_BOT_TOKEN=your_bot_token_from_botfather
    TELEGRAM_CHAT_ID=your_chat_or_channel_id
+
+   # Optional: External Agent Router service for Master Report Research Agent drawer
+   AGENT_ROUTER_URL=http://localhost:8001
    ```
 4. Start the FastAPI server (starts scheduler at 19:00 SGT):
    ```bash

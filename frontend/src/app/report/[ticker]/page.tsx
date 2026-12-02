@@ -9,6 +9,7 @@ import ContrarianPlaybook from "@/components/ContrarianPlaybook";
 import OptionsFlowCard from "@/components/OptionsFlowCard";
 import { FilingHighlights } from "@/components/FilingHighlights";
 import { RetailTrapIcon } from "@/components/RetailTrapIcon";
+import ResearchAgentDrawer from "@/components/ResearchAgentDrawer";
 import { API_BASE } from "@/lib/api";
 
 interface RawMetrics {
@@ -134,6 +135,7 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [flowTab, setFlowTab] = useState<"inflow" | "outflow">("inflow");
+  const [agentDrawerOpen, setAgentDrawerOpen] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -330,6 +332,13 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
               <span>📊</span> Trajectory & Analytics{" "}
               <span className="group-hover:translate-x-1 transition-transform">&rarr;</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => setAgentDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white border border-indigo-400/40 shadow-lg shadow-indigo-500/20 transition-all cursor-pointer active:scale-95"
+            >
+              <span>🤖</span> Ask Research Agent
+            </button>
           </div>
         </div>
 
@@ -1029,6 +1038,31 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
           </Link>
         </div>
       </main>
+
+      <ResearchAgentDrawer
+        isOpen={agentDrawerOpen}
+        onClose={() => setAgentDrawerOpen(false)}
+        ticker={report.ticker}
+        companyName={report.company_name}
+        reportDate={reportDate}
+        availability={{
+          synthesis: Boolean(synthesis?.has_data),
+          core: Boolean(
+            report.ground_truth_status ||
+              report.ground_truth_filings_news ||
+              report.events_happenings ||
+              report.reconciliation_analysis ||
+              report.reconciliation_actionable_insight
+          ),
+          smart_money: Boolean(smOverlay?.has_data),
+          retail: Boolean(retailOverlay?.has_data),
+          options: Boolean(optionsData),
+          valuation_news: Boolean(
+            (report.raw_metrics && Object.keys(report.raw_metrics).length > 0) ||
+              (report.raw_news && report.raw_news.length > 0)
+          ),
+        }}
+      />
     </div>
   );
 }

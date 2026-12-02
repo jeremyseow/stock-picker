@@ -59,6 +59,7 @@ from app.smart_money_pipeline import run_smart_money_pipeline
 from app.smart_money_researcher import get_historical_trade_price
 from app.synthesis_engine import generate_cross_engine_synthesis
 from app.agent import generate_trajectory_analysis
+from app.agent_proxy import router as agent_proxy_router
 from app.ticker_extractor import TICKER_ALIASES
 from datetime import datetime, timezone, timedelta
 
@@ -94,6 +95,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(agent_proxy_router)
 
 @app.get("/health")
 async def health_check():
