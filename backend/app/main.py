@@ -52,7 +52,11 @@ from app.portfolio_engine import (
     deposit_portfolio_cash,
 )
 from app.options_pipeline import run_options_pipeline
-from app.backtest_engine import run_walk_forward_backtest
+from app.backtest_engine import (
+    run_walk_forward_backtest,
+    sanitize_json_payload,
+    build_weight_comparison_items,
+)
 from app.scoring_weights import get_active_weights, update_active_weights
 from app.retail_pipeline import run_retail_pipeline
 from app.smart_money_pipeline import run_smart_money_pipeline
@@ -975,7 +979,12 @@ async def get_calibration_scorecard(db: AsyncSession = Depends(get_db)):
     """
     latest = await get_latest_model_calibration_run(db)
     if latest and latest.scorecard_data:
-        return latest.scorecard_data
+        cached = sanitize_json_payload(dict(latest.scorecard_data))
+        live_active = get_active_weights()
+        rec_weights = cached.get("recommended_weights") or latest.recommended_weights or live_active
+        cached["active_weights"] = live_active
+        cached["weight_comparison_items"] = build_weight_comparison_items(live_active, rec_weights)
+        return cached
     # If no run exists in database yet, compute baseline once
     scorecard = await run_walk_forward_backtest(db)
     return scorecard
@@ -1006,12 +1015,20 @@ async def apply_calibrated_weights(payload: dict = None, db: AsyncSession = Depe
         else:
             backtest_res = await run_walk_forward_backtest(db)
             new_w = backtest_res["recommended_weights"]
+            latest = await get_latest_model_calibration_run(db)
 
     updated = update_active_weights(new_w)
     if latest:
         latest.is_applied = 1
+        latest.active_weights = updated
         if latest.scorecard_data and isinstance(latest.scorecard_data, dict):
-            latest.scorecard_data["active_weights"] = updated
+            rec_weights = latest.scorecard_data.get("recommended_weights") or latest.recommended_weights or updated
+            # Reassign a new dict so SQLAlchemy tracks the JSON column update
+            latest.scorecard_data = sanitize_json_payload({
+                **latest.scorecard_data,
+                "active_weights": updated,
+                "weight_comparison_items": build_weight_comparison_items(updated, rec_weights),
+            })
         await db.commit()
 
     return {

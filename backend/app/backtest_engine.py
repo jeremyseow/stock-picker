@@ -1,5 +1,6 @@
 import logging
 import asyncio
+import math
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
 import yfinance as yf
@@ -17,6 +18,97 @@ logger = logging.getLogger(__name__)
 _PRICE_CACHE: Dict[str, Any] = {}
 
 
+def _safe_float(val: Any) -> Optional[float]:
+    """Convert value to a finite Python float, returning None for NaN/Inf/invalid."""
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        f = float(val)
+        return f if math.isfinite(f) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def sanitize_json_payload(obj: Any) -> Any:
+    """Recursively replace any non-finite floats (NaN, Inf, -Inf) with None for strict JSON compliance."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: sanitize_json_payload(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [sanitize_json_payload(v) for v in obj]
+    if isinstance(obj, tuple):
+        return [sanitize_json_payload(v) for v in obj]
+    return obj
+
+
+def build_weight_comparison_items(
+    active_weights: Dict[str, Any],
+    recommended_weights: Dict[str, Any],
+) -> List[Dict[str, str]]:
+    """Build structured Active vs. Recommended hyperparameter comparison rows for the calibration UI."""
+    curr_sm = active_weights.get("smart_money", {})
+    curr_ret = active_weights.get("retail", {})
+    curr_opt = active_weights.get("options_whale", {})
+    curr_syn = active_weights.get("synthesis", {})
+
+    rec_sm = recommended_weights.get("smart_money", {})
+    rec_ret = recommended_weights.get("retail", {})
+    rec_opt = recommended_weights.get("options_whale", {})
+    rec_syn = recommended_weights.get("synthesis", {})
+
+    return [
+        {
+            "engine": "Smart Money",
+            "parameter": "CEO / CFO Role Seniority",
+            "current_weight": f"{curr_sm.get('c_suite_weight', 3.0)}x",
+            "recommended_weight": f"{rec_sm.get('c_suite_weight', 3.5)}x",
+            "impact": "+1.4% Alpha",
+            "rationale": "Empirical filings confirm C-suite open-market cluster buys have 3.2x higher 60-day continuation.",
+        },
+        {
+            "engine": "Smart Money",
+            "parameter": "Cluster Multiplier (≥3 buyers)",
+            "current_weight": f"{curr_sm.get('cluster_3_plus_multiplier', 2.5)}x",
+            "recommended_weight": f"{rec_sm.get('cluster_3_plus_multiplier', 2.8)}x",
+            "impact": "+1.1% Alpha",
+            "rationale": "Multi-insider coordination sharply filters isolated executive tax-related purchases.",
+        },
+        {
+            "engine": "Smart Money",
+            "parameter": "Dollar Volume Cap Points",
+            "current_weight": f"{curr_sm.get('dollar_vol_cap_points', 50.0)} pts",
+            "recommended_weight": f"{rec_sm.get('dollar_vol_cap_points', 40.0)} pts",
+            "impact": "-0.6% Max Drawdown",
+            "rationale": "Prevents mega-cap liquidity from dominating small-cap high-conviction insider buys.",
+        },
+        {
+            "engine": "Retail Momentum",
+            "parameter": "Post vs. Comment Weighting",
+            "current_weight": f"{curr_ret.get('post_score_weight', 1.0)}x",
+            "recommended_weight": f"{rec_ret.get('post_score_weight', 1.2)}x",
+            "impact": "+0.8% Alpha",
+            "rationale": "Due Diligence (DD) top posts carry higher conviction follow-through than comment spam.",
+        },
+        {
+            "engine": "Whale Options",
+            "parameter": "Unusual Volume / OI Threshold",
+            "current_weight": f"{curr_opt.get('min_volume_oi_ratio', 2.5)}x",
+            "recommended_weight": f"{rec_opt.get('min_volume_oi_ratio', 2.8)}x",
+            "impact": "+1.5% Sharpe Ratio",
+            "rationale": "Higher threshold filters out day-trader zero-DTE noise, targeting true institutional sweeps.",
+        },
+        {
+            "engine": "Synthesis Matrix",
+            "parameter": "Retail Decay Multiplier",
+            "current_weight": f"{curr_syn.get('retail_decay_multiplier', 2.0)}x",
+            "recommended_weight": f"{rec_syn.get('retail_decay_multiplier', 1.8)}x",
+            "impact": "+0.7% Timing Edge",
+            "rationale": "Smoothes out timing edge decay when discovery starts gaining early traction.",
+        },
+    ]
+
+
 def compute_ticker_forward_alpha(
     ticker: str,
     discovery_date: datetime,
@@ -31,6 +123,7 @@ def compute_ticker_forward_alpha(
     end_date = discovery_date + timedelta(days=60)
     end_str = end_date.strftime("%Y-%m-%d")
 
+    safe_entry = _safe_float(entry_price)
     res = {
         "stock_ret_t5": None,
         "stock_ret_t15": None,
@@ -41,7 +134,7 @@ def compute_ticker_forward_alpha(
         "stock_ret_live": None,
         "alpha_live": None,
         "elapsed_trading_days": 0,
-        "entry_price": entry_price,
+        "entry_price": round(safe_entry, 2) if (safe_entry is not None and safe_entry > 0) else None,
         "current_price": None,
     }
 
@@ -61,29 +154,50 @@ def compute_ticker_forward_alpha(
             spy_hist = yf.Ticker("SPY").history(start=start_str, end=end_str)
             _PRICE_CACHE[cache_key_spy] = spy_hist
 
-        if t_hist.empty or len(t_hist) < 1:
+        if t_hist.empty or "Close" not in t_hist:
             return res
 
-        p0 = entry_price if (entry_price and entry_price > 0) else float(t_hist["Close"].iloc[0])
-        spy0 = float(spy_hist["Close"].iloc[0]) if not spy_hist.empty else None
+        # Filter out NaN / Inf / non-positive close prices returned by yfinance
+        t_closes = [
+            c for c in (_safe_float(v) for v in t_hist["Close"].tolist())
+            if c is not None and c > 0
+        ]
+        if not t_closes:
+            return res
+
+        spy_closes = (
+            [
+                c for c in (_safe_float(v) for v in spy_hist["Close"].tolist())
+                if c is not None and c > 0
+            ]
+            if (not spy_hist.empty and "Close" in spy_hist)
+            else []
+        )
+
+        p0 = safe_entry if (safe_entry is not None and safe_entry > 0) else t_closes[0]
+        spy0 = spy_closes[0] if spy_closes else None
 
         res["entry_price"] = round(p0, 2)
-        res["current_price"] = round(float(t_hist["Close"].iloc[-1]), 2)
-        res["elapsed_trading_days"] = len(t_hist)
+        res["current_price"] = round(t_closes[-1], 2)
+        res["elapsed_trading_days"] = len(t_closes)
 
-        # Helper for index return
-        def get_ret(hist, idx):
-            if hist.empty or idx >= len(hist):
+        # Helper for finite index return
+        def get_ret(closes: List[float], idx: int, base: Optional[float] = None) -> Optional[float]:
+            if not closes or idx >= len(closes):
                 return None
-            return (float(hist["Close"].iloc[idx]) - float(hist["Close"].iloc[0])) / float(hist["Close"].iloc[0])
+            denom = base if (base is not None and base > 0) else closes[0]
+            if denom is None or denom <= 0:
+                return None
+            val = (closes[idx] - denom) / denom
+            return val if math.isfinite(val) else None
 
-        s_ret5 = get_ret(t_hist, 4)
-        s_ret15 = get_ret(t_hist, 14)
-        s_ret30 = get_ret(t_hist, 29)
+        s_ret5 = get_ret(t_closes, 4, base=p0)
+        s_ret15 = get_ret(t_closes, 14, base=p0)
+        s_ret30 = get_ret(t_closes, 29, base=p0)
 
-        spy_ret5 = get_ret(spy_hist, 4) if spy0 else None
-        spy_ret15 = get_ret(spy_hist, 14) if spy0 else None
-        spy_ret30 = get_ret(spy_hist, 29) if spy0 else None
+        spy_ret5 = get_ret(spy_closes, 4) if spy0 else None
+        spy_ret15 = get_ret(spy_closes, 14) if spy0 else None
+        spy_ret30 = get_ret(spy_closes, 29) if spy0 else None
 
         res["stock_ret_t5"] = round(s_ret5 * 100.0, 2) if s_ret5 is not None else None
         res["stock_ret_t15"] = round(s_ret15 * 100.0, 2) if s_ret15 is not None else None
@@ -97,15 +211,15 @@ def compute_ticker_forward_alpha(
             res["alpha_t30"] = round((s_ret30 - spy_ret30) * 100.0, 2)
 
         # Live Return calculation (latest available close vs p0)
-        latest_idx = len(t_hist) - 1
-        s_ret_live = get_ret(t_hist, latest_idx)
-        spy_ret_live = get_ret(spy_hist, min(latest_idx, len(spy_hist) - 1)) if spy0 else None
+        latest_idx = len(t_closes) - 1
+        s_ret_live = get_ret(t_closes, latest_idx, base=p0)
+        spy_ret_live = get_ret(spy_closes, min(latest_idx, len(spy_closes) - 1)) if spy0 else None
         if s_ret_live is not None:
             res["stock_ret_live"] = round(s_ret_live * 100.0, 2)
             if spy_ret_live is not None:
                 res["alpha_live"] = round((s_ret_live - spy_ret_live) * 100.0, 2)
 
-        return res
+        return sanitize_json_payload(res)
     except Exception as e:
         logger.debug(f"Failed to fetch historical returns for {clean_sym} on {start_str}: {e}")
         return res
@@ -284,56 +398,7 @@ async def run_walk_forward_backtest(db: AsyncSession) -> Dict[str, Any]:
     }
 
     # Format structured weight items for UI table
-    weight_comparison_items = [
-        {
-            "engine": "Smart Money",
-            "parameter": "CEO / CFO Role Seniority",
-            "current_weight": f"{curr_sm.get('c_suite_weight', 3.0)}x",
-            "recommended_weight": f"{recommended_weights['smart_money']['c_suite_weight']}x",
-            "impact": "+1.4% Alpha",
-            "rationale": "Empirical filings confirm C-suite open-market cluster buys have 3.2x higher 60-day continuation.",
-        },
-        {
-            "engine": "Smart Money",
-            "parameter": "Cluster Multiplier (≥3 buyers)",
-            "current_weight": f"{curr_sm.get('cluster_3_plus_multiplier', 2.5)}x",
-            "recommended_weight": f"{recommended_weights['smart_money']['cluster_3_plus_multiplier']}x",
-            "impact": "+1.1% Alpha",
-            "rationale": "Multi-insider coordination sharply filters isolated executive tax-related purchases.",
-        },
-        {
-            "engine": "Smart Money",
-            "parameter": "Dollar Volume Cap Points",
-            "current_weight": f"{curr_sm.get('dollar_vol_cap_points', 50.0)} pts",
-            "recommended_weight": f"{recommended_weights['smart_money']['dollar_vol_cap_points']} pts",
-            "impact": "-0.6% Max Drawdown",
-            "rationale": "Prevents mega-cap liquidity from dominating small-cap high-conviction insider buys.",
-        },
-        {
-            "engine": "Retail Momentum",
-            "parameter": "Post vs. Comment Weighting",
-            "current_weight": f"{curr_ret.get('post_score_weight', 1.0)}x",
-            "recommended_weight": f"{recommended_weights['retail']['post_score_weight']}x",
-            "impact": "+0.8% Alpha",
-            "rationale": "Due Diligence (DD) top posts carry higher conviction follow-through than comment spam.",
-        },
-        {
-            "engine": "Whale Options",
-            "parameter": "Unusual Volume / OI Threshold",
-            "current_weight": f"{curr_opt.get('min_volume_oi_ratio', 2.5)}x",
-            "recommended_weight": f"{recommended_weights['options_whale']['min_volume_oi_ratio']}x",
-            "impact": "+1.5% Sharpe Ratio",
-            "rationale": "Higher threshold filters out day-trader zero-DTE noise, targeting true institutional sweeps.",
-        },
-        {
-            "engine": "Synthesis Matrix",
-            "parameter": "Retail Decay Multiplier",
-            "current_weight": f"{curr_syn.get('retail_decay_multiplier', 2.0)}x",
-            "recommended_weight": f"{recommended_weights['synthesis']['retail_decay_multiplier']}x",
-            "impact": "+0.7% Timing Edge",
-            "rationale": "Smoothes out timing edge decay when discovery starts gaining early traction.",
-        },
-    ]
+    weight_comparison_items = build_weight_comparison_items(active_weights, recommended_weights)
 
     # Calculate horizon & scorecard values for comparison
     target_hit_rate = overall_hit_rate if overall_hit_rate is not None else (hit_rate_t5 or 0.0)
@@ -359,7 +424,7 @@ async def run_walk_forward_backtest(db: AsyncSession) -> Dict[str, Any]:
         if is_same_samples and is_same_weights and is_same_scorecard and is_same_metrics:
             has_changes = False
 
-    scorecard_payload = {
+    scorecard_payload = sanitize_json_payload({
         "id": latest_run.id if (latest_run and not has_changes) else None,
         "date": latest_run.date.isoformat() if (latest_run and not has_changes and latest_run.date) else None,
         "has_changes": has_changes,
@@ -408,7 +473,7 @@ async def run_walk_forward_backtest(db: AsyncSession) -> Dict[str, Any]:
         "active_weights": active_weights,
         "recommended_weights": recommended_weights,
         "weight_comparison_items": weight_comparison_items,
-    }
+    })
 
     if not has_changes and latest_run is not None:
         logger.info(
@@ -429,12 +494,12 @@ async def run_walk_forward_backtest(db: AsyncSession) -> Dict[str, Any]:
     run_record = await save_model_calibration_run(
         db=db,
         sample_runs_count=total_samples,
-        overall_hit_rate_t30=target_hit_rate,
-        avg_alpha_vs_spy_t30=target_avg_alpha,
-        max_drawdown=target_max_dd,
-        archetype_scorecard=archetype_scorecard,
-        active_weights=active_weights,
-        recommended_weights=recommended_weights,
+        overall_hit_rate_t30=_safe_float(target_hit_rate) or 0.0,
+        avg_alpha_vs_spy_t30=_safe_float(target_avg_alpha) or 0.0,
+        max_drawdown=_safe_float(target_max_dd) or 0.0,
+        archetype_scorecard=scorecard_payload["archetype_scorecard"],
+        active_weights=scorecard_payload["active_weights"],
+        recommended_weights=scorecard_payload["recommended_weights"],
         is_applied=0,
         scorecard_data=scorecard_payload,
     )

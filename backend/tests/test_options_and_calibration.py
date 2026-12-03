@@ -189,6 +189,16 @@ async def test_calibration_scorecard_and_apply_weights(client: AsyncClient, test
     assert apply_data["status"] == "success"
     assert "active_weights" in apply_data
 
+    # 3. Re-fetching /api/calibration/scorecard must reflect synced active weights in weight_comparison_items
+    r_after = await client.get("/api/calibration/scorecard")
+    assert r_after.status_code == 200
+    after_data = r_after.json()
+    assert len(after_data["weight_comparison_items"]) > 0
+    assert all(
+        item["current_weight"] == item["recommended_weight"]
+        for item in after_data["weight_comparison_items"]
+    )
+
     # Clean up weights
     reset_weights_to_default()
 
@@ -237,5 +247,50 @@ async def test_model_calibration_trigger_and_deduplication(client: AsyncClient, 
 
     count_after_get = (await test_db.execute(select(func.count(ModelCalibrationRun.id)))).scalar_one()
     assert count_after_get == count_after_run1
+
+
+def test_compute_ticker_forward_alpha_handles_nan_and_inf():
+    """Verify NaN/Inf/zero close prices from yfinance never leak non-JSON-compliant floats."""
+    import json
+    from unittest.mock import MagicMock, patch
+    import pandas as pd
+    from app.backtest_engine import _PRICE_CACHE, compute_ticker_forward_alpha, sanitize_json_payload
+
+    _PRICE_CACHE.clear()
+    bad_df = pd.DataFrame({"Close": [float("nan"), 0.0, float("inf"), float("-inf")]})
+    mixed_df = pd.DataFrame({"Close": [float("nan"), 100.0, 102.0, 104.0, 106.0, 110.0]})
+    spy_df = pd.DataFrame({"Close": [500.0, 501.0, 502.0, 503.0, 505.0]})
+
+    def fake_ticker(sym: str):
+        m = MagicMock()
+        if sym == "SPY":
+            m.history.return_value = spy_df
+        elif sym == "BAD":
+            m.history.return_value = bad_df
+        else:
+            m.history.return_value = mixed_df
+        return m
+
+    with patch("app.backtest_engine.yf.Ticker", side_effect=fake_ticker):
+        res_bad = compute_ticker_forward_alpha("BAD", datetime(2026, 11, 1, tzinfo=timezone.utc))
+        # Strict JSON serialization must succeed without ValueError
+        json.dumps(res_bad, allow_nan=False)
+        assert res_bad["entry_price"] is None
+        assert res_bad["current_price"] is None
+        assert res_bad["alpha_t5"] is None
+
+        res_mixed = compute_ticker_forward_alpha("MIXED", datetime(2026, 11, 1, tzinfo=timezone.utc))
+        json.dumps(res_mixed, allow_nan=False)
+        assert res_mixed["entry_price"] == 100.0
+        assert res_mixed["current_price"] == 110.0
+        assert res_mixed["stock_ret_t5"] == 10.0
+        assert res_mixed["alpha_t5"] == 9.0
+
+    # Recursive sanitizer handles nested NaN/Inf cleanly
+    dirty = {"a": float("nan"), "b": [1.0, float("inf"), {"c": float("-inf")}]}
+    clean = sanitize_json_payload(dirty)
+    json.dumps(clean, allow_nan=False)
+    assert clean == {"a": None, "b": [1.0, None, {"c": None}]}
+
 
 
