@@ -79,15 +79,29 @@ export default function PriceTrajectoryChart({ data, ticker }: PriceTrajectoryCh
   const maxVal = Math.max(...prices) * 1.05;
   const range = maxVal - minVal || 1;
 
-  const width = 700;
+  const width = 1000;
   const height = 280;
-  const paddingX = 50;
-  const paddingY = 40;
-  const plotWidth = width - paddingX * 2;
+  const paddingLeft = 52;
+  const paddingRight = 24;
+  const paddingY = 36;
+  const plotWidth = width - paddingLeft - paddingRight;
   const plotHeight = height - paddingY * 2;
 
-  const getX = (idx: number) => paddingX + (idx / (validPoints.length - 1)) * plotWidth;
+  const getX = (idx: number) => paddingLeft + (idx / (validPoints.length - 1)) * plotWidth;
   const getY = (val: number) => height - paddingY - ((val - minVal) / range) * plotHeight;
+  const stepX = plotWidth / (validPoints.length - 1);
+
+  // Dynamically thin x-axis labels so they never overlap (min ~68px apart in SVG units)
+  const minLabelSpacing = 68;
+  const maxLabels = Math.max(2, Math.floor(plotWidth / minLabelSpacing));
+  const labelStep = Math.max(1, Math.ceil((validPoints.length - 1) / (maxLabels - 1)));
+  const lastIdx = validPoints.length - 1;
+  const shouldShowXAxisLabel = (idx: number) => {
+    if (idx === 0 || idx === lastIdx) return true;
+    if (idx % labelStep !== 0) return false;
+    // Prevent penultimate tick from colliding with the final date label
+    return getX(lastIdx) - getX(idx) >= minLabelSpacing;
+  };
 
   // Build SVG paths
   const pricePoints = validPoints.map((p, idx) => `${getX(idx)},${getY(p.price)}`).join(" ");
@@ -126,7 +140,8 @@ export default function PriceTrajectoryChart({ data, ticker }: PriceTrajectoryCh
       <div className="relative w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-[300px] select-none"
+          className="w-full h-auto select-none"
+          onMouseLeave={() => setHoverIndex(null)}
         >
           {/* Horizontal Grid lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((pct, i) => {
@@ -135,16 +150,16 @@ export default function PriceTrajectoryChart({ data, ticker }: PriceTrajectoryCh
             return (
               <g key={i}>
                 <line
-                  x1={paddingX}
+                  x1={paddingLeft}
                   y1={y}
-                  x2={width - paddingX}
+                  x2={width - paddingRight}
                   y2={y}
                   stroke="#334155"
                   strokeDasharray="4 4"
                   strokeOpacity={0.4}
                 />
                 <text
-                  x={paddingX - 10}
+                  x={paddingLeft - 10}
                   y={y + 4}
                   textAnchor="end"
                   className="text-[10px] fill-slate-500 font-mono"
@@ -235,26 +250,53 @@ export default function PriceTrajectoryChart({ data, ticker }: PriceTrajectoryCh
 
                 {/* Invisible hover capture rect */}
                 <rect
-                  x={x - 20}
+                  x={x - stepX / 2}
                   y={0}
-                  width={40}
+                  width={stepX}
                   height={height}
                   fill="transparent"
                   className="cursor-pointer"
                   onMouseEnter={() => setHoverIndex(idx)}
                 />
 
-                {/* X-axis date labels */}
-                <text
-                  x={x}
-                  y={height - paddingY + 20}
-                  textAnchor="middle"
-                  className={`text-[10px] font-medium transition-colors ${
-                    isHovered ? "fill-indigo-300 font-bold" : "fill-slate-500"
-                  }`}
-                >
-                  {p.dateLabel.slice(5)}
-                </text>
+                {/* X-axis date labels (spaced to prevent overlap; hide nearby static labels when hovered) */}
+                {shouldShowXAxisLabel(idx) &&
+                  (hoverIndex === null || hoverIndex === idx || Math.abs(getX(hoverIndex) - x) >= minLabelSpacing) && (
+                    <text
+                      x={x}
+                      y={height - paddingY + 20}
+                      textAnchor="middle"
+                      className={`text-[10px] font-medium font-mono transition-colors ${
+                        isHovered ? "fill-indigo-300 font-bold" : "fill-slate-500"
+                      }`}
+                    >
+                      {p.dateLabel.slice(5)}
+                    </text>
+                  )}
+
+                {/* Always show the hovered date label cleanly */}
+                {isHovered && !shouldShowXAxisLabel(idx) && (
+                  <g>
+                    <rect
+                      x={x - 20}
+                      y={height - paddingY + 8}
+                      width={40}
+                      height={16}
+                      rx={4}
+                      fill="#1e1b4b"
+                      stroke="#6366f1"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={x}
+                      y={height - paddingY + 19}
+                      textAnchor="middle"
+                      className="text-[10px] font-bold font-mono fill-indigo-200"
+                    >
+                      {p.dateLabel.slice(5)}
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}

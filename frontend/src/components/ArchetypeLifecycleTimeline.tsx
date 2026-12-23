@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RetailTrapIcon } from "@/components/RetailTrapIcon";
+import PaginationControls from "@/components/PaginationControls";
 import { API_BASE } from "@/lib/api";
+
+const PAGE_SIZE = 5;
 
 export interface ArchetypeHistoryPoint {
   id: number;
@@ -24,11 +27,13 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
   const [history, setHistory] = useState<ArchetypeHistoryPoint[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>("");
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   useEffect(() => {
     if (!ticker) return;
     setLoading(true);
     setError("");
+    setCurrentPage(1);
 
     fetch(`${API_BASE}/api/analytics/ticker/${ticker}/archetypes`)
       .then((res) => {
@@ -97,6 +102,14 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
     return "bg-slate-500/10 text-slate-400 border-slate-500/20";
   };
 
+  const sortedHistory = useMemo(
+    () => [...history].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    [history]
+  );
+  const totalPages = Math.max(1, Math.ceil(sortedHistory.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedHistory = sortedHistory.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   return (
     <div className="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6 backdrop-blur-sm shadow-xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800/80">
@@ -135,17 +148,18 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
           </p>
         </div>
       ) : (
-        <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-[11px] sm:before:left-[15px] before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-indigo-500 before:via-purple-500 before:to-slate-800">
-          {history.map((item, idx) => {
-            const config = getArchetypeConfig(item.archetype);
-            const dateStr = new Date(item.date).toLocaleDateString(undefined, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            });
-            const isLatest = idx === history.length - 1;
+        <>
+          <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-[11px] sm:before:left-[15px] before:top-3 before:bottom-3 before:w-[2px] before:bg-gradient-to-b before:from-indigo-500 before:via-purple-500 before:to-slate-800">
+            {paginatedHistory.map((item, idx) => {
+              const config = getArchetypeConfig(item.archetype);
+              const dateStr = new Date(item.date).toLocaleDateString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              });
+              const isLatest = safePage === 1 && idx === 0;
 
-            return (
+              return (
               <div key={`${item.id}-${item.date || idx}-${idx}`} className="relative group">
                 {/* Node indicator */}
                 <div
@@ -214,7 +228,14 @@ export default function ArchetypeLifecycleTimeline({ ticker }: ArchetypeLifecycl
               </div>
             );
           })}
-        </div>
+          </div>
+          <PaginationControls
+            currentPage={safePage}
+            totalItems={sortedHistory.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
+        </>
       )}
     </div>
   );

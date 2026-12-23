@@ -1,12 +1,30 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { HistoryPoint } from "./PriceTrajectoryChart";
+import PaginationControls from "./PaginationControls";
+
+const PAGE_SIZE = 5;
 
 interface SentimentTrajectoryTimelineProps {
   data: HistoryPoint[];
 }
 
 export default function SentimentTrajectoryTimeline({ data }: SentimentTrajectoryTimelineProps) {
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const ticker = data[0]?.ticker ?? "";
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [ticker, data.length]);
+
+  const sortedData = useMemo(
+    () => [...data].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()),
+    [data]
+  );
+  const totalPages = Math.max(1, Math.ceil(sortedData.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedData = sortedData.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const getRecommendationBadge = (rec: "BUY" | "SELL" | "HOLD" | null) => {
     switch (rec) {
       case "BUY":
@@ -59,7 +77,7 @@ export default function SentimentTrajectoryTimeline({ data }: SentimentTrajector
       </div>
 
       <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
-        {data.map((item, idx) => {
+        {paginatedData.map((item, idx) => {
           const dateStr = item.date.split("T")[0];
           return (
             <div key={`${item.id}-${item.date || idx}-${idx}`} className="relative group">
@@ -100,6 +118,13 @@ export default function SentimentTrajectoryTimeline({ data }: SentimentTrajector
           );
         })}
       </div>
+
+      <PaginationControls
+        currentPage={safePage}
+        totalItems={sortedData.length}
+        pageSize={PAGE_SIZE}
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 }

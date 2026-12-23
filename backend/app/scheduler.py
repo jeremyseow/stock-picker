@@ -53,14 +53,15 @@ def setup_scheduler() -> AsyncIOScheduler:
     """Configures the AsyncIOScheduler with resilient misfire and timezone settings."""
     scheduler = AsyncIOScheduler(timezone=TIMEZONE_SGT)
     
-    # 1. Run pipeline every day at 7:00 PM (19:00) SGT (Singapore Time)
-    logger.info("Setting up daily background scheduler at 19:00 SGT (Asia/Singapore)")
+    # 1. Run pipeline Monday-Friday at 08:30 ET (1 hour before US Market Open)
+    logger.info("Setting up daily background scheduler Monday-Friday at 08:30 ET (America/New_York)")
     scheduler.add_job(
         daily_pipeline_job,
         'cron',
-        hour=19,
-        minute=0,
-        timezone=TIMEZONE_SGT,
+        day_of_week='mon-fri',
+        hour=8,
+        minute=30,
+        timezone=TIMEZONE_ET,
         id="daily_market_intelligence_pipeline",
         name="Daily Multi-Engine Intelligence Pipeline",
         misfire_grace_time=3600,  # 1-hour grace window to survive sleep/event loop delays

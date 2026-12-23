@@ -121,7 +121,7 @@ stock-picker/
 │   │   ├── retail_pipeline.py       # Engine 1 orchestrator for Retail Momentum Scout
 │   │   ├── pipeline.py              # Full multi-engine pipeline orchestrator (Engine 1 + 2 + 3 + Synthesis)
 │   │   ├── reddit_scraper.py        # Multi-subreddit Reddit OAuth API client (Client Credentials)
-│   │   ├── scheduler.py             # APScheduler cron jobs: 19:00 SGT pipeline, 09:30 ET market open, 16:00 ET market close
+│   │   ├── scheduler.py             # APScheduler cron jobs (Mon-Fri, ET): 08:30 ET pipeline, 09:30 ET market open, 16:00 ET market close
 │   │   ├── scoring_weights.py       # Centralized dynamic weights registry with persistence
 │   │   ├── smart_money_ingestor.py  # Market-wide SEC Form 4 (Code P) and Capitol Hill STOCK Act disclosures
 │   │   ├── smart_money_pipeline.py  # Engine 2 orchestrator for Smart Money Inflow Overlay
@@ -259,7 +259,7 @@ stock-picker/
    # Optional: External Agent Router service for Master Report Research Agent drawer
    AGENT_ROUTER_URL=http://localhost:8001
    ```
-4. Start the FastAPI server (starts scheduler at 19:00 SGT):
+4. Start the FastAPI server (starts weekday scheduler at 08:30 ET, 09:30 ET, and 16:00 ET):
    ```bash
    uv run uvicorn app.main:app --reload
    ```
