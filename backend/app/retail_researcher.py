@@ -46,11 +46,14 @@ if not os.getenv("GEMINI_API_KEY"):
     os.environ["GEMINI_API_KEY"] = "mock_key"
 
 retail_sentiment_agent = Agent(
-    'google:gemini-3.8-flash',
+    'google:gemini-helium',
     output_type=RetailOverlayAnalysis,
     system_prompt=RETAIL_SENTIMENT_SYSTEM_PROMPT,
     output_retries=2,
-    model_settings={"temperature": 0.1},
+    model_settings={
+        "temperature": 0.1,
+        "google_thinking_config": {"thinking_level": "LOW"},
+    },
 )
 
 trajectory_agent = Agent(
@@ -58,7 +61,10 @@ trajectory_agent = Agent(
     output_type=TrajectoryAnalysis,
     system_prompt=TRAJECTORY_SYSTEM_PROMPT,
     output_retries=2,
-    model_settings={"temperature": 0.2},
+    model_settings={
+        "temperature": 0.2,
+        "google_thinking_config": {"thinking_level": "HIGH"},
+    },
 )
 
 async def generate_retail_sentiment_report(
