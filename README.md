@@ -1,4 +1,4 @@
-# Antigravity StockPicker (Subreddit Stock Analyzer)
+# Antigravity StockPicker
 
 An automated market intelligence system that discovers equity opportunities through three parallel scanning engines:
 1. **Engine 1 (Retail Momentum Scout)**: Scrapes trending stock discussions across Reddit (`r/wallstreetbets`, `r/stocks`, `r/ValueInvesting`) via official Reddit OAuth API.
@@ -104,7 +104,7 @@ graph TD
 stock-picker/
 ├── backend/
 │   ├── app/
-│   │   ├── agent.py                 # Pydantic AI agent for retail reports & trajectory meta-analyses
+│   │   ├── retail_researcher.py     # Pydantic AI agents for Engine 1 retail sentiment & trajectory meta-analyses
 │   │   ├── agent_proxy.py           # FastAPI proxy (/api/agent/*), toggleable ticker context serializer & Agent Router client
 │   │   ├── backtest_engine.py       # Walk-forward alpha computation (T+5, T+15, T+30 vs SPY) & live maturation tracker
 │   │   ├── core_intel_engine.py     # Decoupled Core Equity Intelligence researcher & 6-hr cache

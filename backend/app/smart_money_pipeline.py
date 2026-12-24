@@ -89,7 +89,11 @@ async def run_smart_money_pipeline(limit: int = 5) -> list[dict]:
                     c["cluster_count"] = len(e2_payload["inflow_ledger"])
 
                 logger.info(f"Generating Smart Money Catalyst report for ${ticker}...")
-                report_data = await research_smart_money_candidate(c, inflow_ledger=e2_payload["inflow_ledger"])
+                report_data = await research_smart_money_candidate(
+                    c,
+                    inflow_ledger=e2_payload["inflow_ledger"],
+                    core_intel=core_intel,
+                )
                 sm_ticker_id = saved_tickers[idx].id if idx < len(saved_tickers) else None
 
                 await save_smart_money_report(

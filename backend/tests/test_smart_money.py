@@ -17,7 +17,7 @@ from app.models import (
 from app.main import app
 from app.llm_schemas import RetailOverlayAnalysis
 from app.market_researcher import fetch_insider_data, fetch_congressional_trades
-from app.agent import SYSTEM_PROMPT
+from app.retail_researcher import RETAIL_SENTIMENT_SYSTEM_PROMPT
 
 
 def test_retail_overlay_schema_excludes_insider_fields():
@@ -35,10 +35,10 @@ def test_retail_overlay_schema_excludes_insider_fields():
 
 
 def test_agent_system_prompt_excludes_insider_instructions():
-    """Verify Engine 1 SYSTEM_PROMPT focuses on Core Intel + Retail and excludes Form 4/Congress rules."""
-    assert "smart_money_verdict" not in SYSTEM_PROMPT
-    assert "insider_activity_summary" not in SYSTEM_PROMPT
-    assert "SEC Form 4" not in SYSTEM_PROMPT
+    """Verify Engine 1 RETAIL_SENTIMENT_SYSTEM_PROMPT focuses on Core Intel + Retail and excludes Form 4/Congress rules."""
+    assert "smart_money_verdict" not in RETAIL_SENTIMENT_SYSTEM_PROMPT
+    assert "insider_activity_summary" not in RETAIL_SENTIMENT_SYSTEM_PROMPT
+    assert "SEC Form 4" not in RETAIL_SENTIMENT_SYSTEM_PROMPT
 
 
 def test_fetch_insider_data_with_mock_yfinance():

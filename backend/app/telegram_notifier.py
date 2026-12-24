@@ -93,7 +93,7 @@ def format_daily_digest(reports: list[dict], run_date: datetime | None = None) -
 
     subreddits = get_target_subreddits()
     sub_str = ", ".join(f"r/{s}" for s in subreddits)
-    lines.append(f"⚡ <i>Scraped from {sub_str} • Powered by Gemini (gemini-4-argon)</i>")
+    lines.append(f"⚡ <i>Scraped from {sub_str} • Powered by Gemini</i>")
     return "\n".join(lines).strip()
 
 

@@ -5,7 +5,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """
+RETAIL_SENTIMENT_SYSTEM_PROMPT = """
 You are an ultra-conservative, objective financial analyst specializing in Engine 1 (Retail Social Sentiment & Narrative Overlay).
 Your job is to synthesize Reddit discussion sentiment against Core Equity Intelligence fundamentals into a structured Retail Sentiment Overlay.
 
@@ -45,57 +45,42 @@ Base your analysis STRICTLY on the historical report snapshots provided in the p
 if not os.getenv("GEMINI_API_KEY"):
     os.environ["GEMINI_API_KEY"] = "mock_key"
 
-analyzer_agent = Agent(
-    'google:gemini-4-argon',
+retail_sentiment_agent = Agent(
+    'google:gemini-3.8-flash',
     output_type=RetailOverlayAnalysis,
-    system_prompt=SYSTEM_PROMPT
+    system_prompt=RETAIL_SENTIMENT_SYSTEM_PROMPT,
+    output_retries=2,
+    model_settings={"temperature": 0.1},
 )
 
 trajectory_agent = Agent(
-    'google:gemini-4-argon',
+    'google:gemini-4-neon',
     output_type=TrajectoryAnalysis,
-    system_prompt=TRAJECTORY_SYSTEM_PROMPT
+    system_prompt=TRAJECTORY_SYSTEM_PROMPT,
+    output_retries=2,
+    model_settings={"temperature": 0.2},
 )
 
-async def generate_stock_report(
+async def generate_retail_sentiment_report(
     ticker: str,
-    market_metrics: dict,
-    recent_news: list,
     reddit_context: str,
-    sec_filings: str,
-    web_search_news: str,
     core_intel_summary: str = "",
 ) -> RetailOverlayAnalysis:
     """
     Calls the LLM to generate Engine 1's pure Retail Sentiment Overlay based on Reddit social discussions
-    grounded by Core Equity Intelligence metrics, SEC filings, and news.
+    grounded by the synthesized Core Equity Intelligence summary.
     """
     logger.info(f"Generating Engine 1 Retail Overlay report for {ticker} using Pydantic AI")
 
-    prompt = f"""
-    Analyze the following data for {ticker}:
+    sections = [f"Analyze the following data for {ticker}:"]
+    if core_intel_summary:
+        sections.append(f"=== CORE EQUITY INTEL SUMMARY ===\n{core_intel_summary}")
+    sections.append(f"=== REDDIT CONTEXT ===\n{reddit_context}")
 
-    === CORE EQUITY INTEL SUMMARY ===
-    {core_intel_summary or 'Evaluate against raw market metrics and SEC filings below.'}
-
-    === MARKET METRICS ===
-    {market_metrics}
-
-    === RECENT NEWS ===
-    {recent_news}
-
-    === SEC FILINGS ===
-    {sec_filings}
-
-    === WEB SEARCH NEWS ===
-    {web_search_news}
-
-    === REDDIT CONTEXT ===
-    {reddit_context}
-    """
+    prompt = "\n\n".join(sections)
 
     try:
-        result = await analyzer_agent.run(prompt)
+        result = await retail_sentiment_agent.run(prompt)
         return result.output
     except Exception as e:
         logger.error(f"Error generating Engine 1 retail overlay for {ticker}: {e}")
@@ -107,14 +92,21 @@ async def generate_stock_report(
             recommendation_rationale=f"Failed to analyze due to error: {e}",
         )
 
+MAX_TRAJECTORY_REPORTS = 10
+
+
 async def generate_trajectory_analysis(ticker: str, historical_reports: list[dict]) -> TrajectoryAnalysis:
     """
-    Calls the LLM to synthesize multi-run historical reports into a trajectory meta-analysis.
+    Calls the LLM to synthesize the latest historical reports (up to 10) into a trajectory meta-analysis.
     """
-    logger.info(f"Generating trajectory analysis for {ticker} across {len(historical_reports)} historical reports")
+    recent_reports = historical_reports[-MAX_TRAJECTORY_REPORTS:]
+    logger.info(
+        f"Generating trajectory analysis for {ticker} using latest {len(recent_reports)} "
+        f"of {len(historical_reports)} historical reports"
+    )
     
     formatted_history = []
-    for idx, rep in enumerate(historical_reports, 1):
+    for idx, rep in enumerate(recent_reports, 1):
         formatted_history.append(f"""
 --- REPORT RUN #{idx} ({rep.get('date')}) ---
 - Market Price: ${rep.get('current_price')} | Target Price: ${rep.get('target_price')}
@@ -126,8 +118,13 @@ async def generate_trajectory_analysis(ticker: str, historical_reports: list[dic
 """)
     
     history_text = "\n".join(formatted_history)
+    window_note = (
+        f" (showing the latest {len(recent_reports)} of {len(historical_reports)} total runs)"
+        if len(historical_reports) > len(recent_reports)
+        else ""
+    )
     prompt = f"""
-    Analyze the following chronological historical intelligence reports for {ticker}:
+    Analyze the following chronological historical intelligence reports for {ticker}{window_note}:
 
     {history_text}
 

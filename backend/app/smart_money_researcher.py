@@ -27,7 +27,7 @@ def get_historical_trade_price(ticker: str, trade_date_str: str) -> Optional[flo
         logger.debug(f"Could not fetch historical price for {ticker} on {trade_date_str}: {e}")
     return None
 
-SMART_MONEY_PROMPT = """
+SMART_MONEY_SYSTEM_PROMPT = """
 You are a senior forensic equity and political intelligence analyst.
 Your task is to analyze heavy corporate insider cluster buying and Congressional stock disclosures for a specific company, connect these transactions to external policy, government contract, or macroeconomic catalysts, and formulate an objective swing trading thesis.
 
@@ -43,9 +43,11 @@ if not os.getenv("GEMINI_API_KEY"):
     os.environ["GEMINI_API_KEY"] = "mock_key"
 
 smart_money_agent = Agent(
-    'google:gemini-4-argon',
+    'google:gemini-3.8-flash',
     output_type=SmartMoneyCatalystAnalysis,
-    system_prompt=SMART_MONEY_PROMPT,
+    system_prompt=SMART_MONEY_SYSTEM_PROMPT,
+    output_retries=2,
+    model_settings={"temperature": 0.1},
 )
 
 
@@ -70,17 +72,19 @@ def search_catalyst_context(ticker: str, sector: str) -> str:
 async def research_smart_money_candidate(
     candidate: Dict[str, Any],
     inflow_ledger: Optional[List[Dict[str, Any]]] = None,
+    core_intel: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Performs full research and LLM synthesis on a top smart money candidate.
+    Performs full research and LLM synthesis on a top smart money candidate,
+    reusing Core Equity Intel metrics when provided to avoid duplicate fetches.
     """
     ticker = candidate["ticker"].upper()
     logger.info(f"Researching smart money candidate: {ticker}")
 
-    metrics = fetch_financial_metrics(ticker)
-    company_name = metrics.get("company_name", ticker)
-    sector = metrics.get("sector", "General")
-    industry = metrics.get("industry", "Unknown")
+    metrics = (core_intel and core_intel.get("raw_metrics")) or fetch_financial_metrics(ticker)
+    company_name = (core_intel and core_intel.get("company_name")) or metrics.get("company_name", ticker)
+    sector = (core_intel and core_intel.get("sector")) or metrics.get("sector", "General")
+    industry = (core_intel and core_intel.get("industry")) or metrics.get("industry", "Unknown")
 
     catalyst_news = search_catalyst_context(ticker, sector)
 

@@ -40,9 +40,11 @@ if not os.getenv("GEMINI_API_KEY"):
     os.environ["GEMINI_API_KEY"] = "mock_key"
 
 core_intel_agent = Agent(
-    'google:gemini-4-argon',
+    'google:gemini-3.8-flash',
     output_type=CoreIntelSynthesis,
-    system_prompt=CORE_INTEL_SYSTEM_PROMPT
+    system_prompt=CORE_INTEL_SYSTEM_PROMPT,
+    output_retries=2,
+    model_settings={"temperature": 0.1},
 )
 
 

@@ -5,14 +5,8 @@ from dotenv import load_dotenv
 from app.database import init_db, AsyncSessionLocal
 from app.reddit_scraper import fetch_top_posts_and_comments
 from app.ticker_extractor import get_ranked_tickers_with_context
-from app.market_researcher import (
-    fetch_financial_metrics,
-    fetch_recent_news,
-    fetch_sec_filings,
-    fetch_web_search_news,
-    is_valid_ticker,
-)
-from app.agent import generate_stock_report
+from app.market_researcher import is_valid_ticker
+from app.retail_researcher import generate_retail_sentiment_report
 from app.core_intel_engine import research_core_equity_intel
 from app.crud import (
     save_daily_tickers,
@@ -77,41 +71,22 @@ async def run_retail_pipeline():
                 logger.info(f"Step 3: Conducting Core Intel research for {ticker}...")
                 core_intel = await research_core_equity_intel(ticker, db=db)
 
-                metrics = core_intel.get("raw_metrics") or fetch_financial_metrics(ticker)
-                news = core_intel.get("raw_news") or fetch_recent_news(ticker)
-                filings = core_intel.get("raw_filings") or fetch_sec_filings(ticker)
-
-                if filings:
-                    sec_filings_text = "\n".join([
-                        f"- {f['date']} ({f['type']}): {f['title']} (URL: {f['edgarUrl']})"
-                        for f in filings
-                    ])
-                else:
-                    sec_filings_text = "No recent SEC filings found."
-
-                search_hits = fetch_web_search_news(ticker)
-                if search_hits:
-                    web_search_text = "\n".join([
-                        f"- {s['title']} (Link: {s['link']})\n  Snippet: {s['snippet']}"
-                        for s in search_hits
-                    ])
-                else:
-                    web_search_text = "No recent web search news found."
-
+                metrics = core_intel.get("raw_metrics") or {}
                 core_summary = (
+                    f"Price: ${core_intel.get('current_price', 'N/A')} | Target: ${core_intel.get('target_price', 'N/A')} | "
+                    f"Trailing P/E: {metrics.get('pe_ratio', 'N/A')} | Forward P/E: {metrics.get('forward_pe', 'N/A')}\n"
+                    f"Sector: {core_intel.get('sector', 'General')} | Industry: {core_intel.get('industry', 'General')}\n"
                     f"Ground Truth: {core_intel.get('ground_truth_status', '')}\n"
+                    f"Filings & News Synthesis: {core_intel.get('ground_truth_filings_news', '')}\n"
                     f"Risk Score: {core_intel.get('risk_score', 'Medium')} - {core_intel.get('risk_analysis', '')}\n"
-                    f"Key Events: {core_intel.get('events_happenings', '')}"
+                    f"Key Events: {core_intel.get('events_happenings', '')}\n"
+                    f"Core Actionable Insight: {core_intel.get('actionable_insight', '')}"
                 )
 
                 logger.info(f"Step 4: Generating Retail Overlay for {ticker}...")
-                report = await generate_stock_report(
+                report = await generate_retail_sentiment_report(
                     ticker,
-                    metrics,
-                    news,
-                    item["context_text"],
-                    sec_filings_text,
-                    web_search_text,
+                    reddit_context=item["context_text"],
                     core_intel_summary=core_summary,
                 )
 
