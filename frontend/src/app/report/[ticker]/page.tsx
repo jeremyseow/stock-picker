@@ -97,6 +97,7 @@ interface SynthesisFacet {
 interface MasterReport {
   id: number;
   ticker: string;
+  in_watchlist?: boolean;
   company_name?: string;
   sector?: string;
   industry?: string;
@@ -136,9 +137,16 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
   const [error, setError] = useState("");
   const [flowTab, setFlowTab] = useState<"inflow" | "outflow">("inflow");
   const [agentDrawerOpen, setAgentDrawerOpen] = useState(false);
+  const [inWatchlist, setInWatchlist] = useState(false);
+  const [watchlistBusy, setWatchlistBusy] = useState(false);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
+    setError("");
+    setLookupError("");
     const masterUrl = reportDate
       ? `${API_BASE}/api/master/report/${ticker}?date=${reportDate}`
       : `${API_BASE}/api/master/report/${ticker}`;
@@ -175,6 +183,7 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
           }
         }
         setReport(parsedReport);
+        setInWatchlist(Boolean(parsedReport.in_watchlist));
 
         // Auto-select flow tab: if Retail Trap or has outflow without cluster buy, show outflow
         if (
@@ -189,6 +198,7 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
         setLoading(false);
       })
       .catch((err) => {
+        setReport(null);
         setError(err.message);
         setLoading(false);
       });
@@ -197,7 +207,49 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
       .then((res) => (res.ok ? res.json() : null))
       .then((opt) => setOptionsData(opt))
       .catch(() => {});
-  }, [ticker, reportDate]);
+  }, [ticker, reportDate, refreshKey]);
+
+  const handleToggleWatchlist = async () => {
+    const sym = ticker.toUpperCase();
+    setWatchlistBusy(true);
+    try {
+      if (inWatchlist) {
+        const res = await fetch(`${API_BASE}/api/watchlist/${sym}`, { method: "DELETE" });
+        if (res.ok) setInWatchlist(false);
+      } else {
+        const res = await fetch(`${API_BASE}/api/watchlist`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ticker: sym }),
+        });
+        if (res.ok || res.status === 409) setInWatchlist(true);
+      }
+    } finally {
+      setWatchlistBusy(false);
+    }
+  };
+
+  const handleRunLookup = async (forceRefresh: boolean) => {
+    const sym = ticker.toUpperCase();
+    setLookupBusy(true);
+    setLookupError("");
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/lookup/${sym}${forceRefresh ? "?force_refresh=true" : ""}`,
+        { method: "POST" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLookupError(data.detail || `Failed to research $${sym}.`);
+        return;
+      }
+      setRefreshKey((k) => k + 1);
+    } catch {
+      setLookupError(`Network error running lookup for $${sym}.`);
+    } finally {
+      setLookupBusy(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -211,19 +263,46 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
   }
 
   if (error || !report) {
+    const sym = ticker.toUpperCase();
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 text-center">
-        <span className="text-3xl mb-4">⚠️</span>
-        <h3 className="text-xl font-bold text-red-400">Report Not Found</h3>
-        <p className="text-slate-500 text-sm mt-2 max-w-sm">
-          No reports for ${ticker} were found in the database. Ensure the scraping pipeline has processed this stock.
-        </p>
-        <Link
-          href="/"
-          className="mt-6 px-6 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white transition-colors"
-        >
-          &larr; Back to Dashboard
-        </Link>
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <span className="text-4xl mb-4">🔎</span>
+          <h3 className="text-2xl font-black text-white">No report yet for ${sym}</h3>
+          <p className="text-slate-400 text-sm mt-2 max-w-md">
+            This ticker hasn&apos;t been analyzed yet{reportDate ? ` on ${reportDate}` : ""}. Run an on-demand deep research lookup to gather Core Equity Intel, Form 4 insider flows, and options data.
+          </p>
+          {lookupError && (
+            <div className="mt-4 px-4 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs max-w-md">
+              {lookupError}
+            </div>
+          )}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {!reportDate && (
+              <button
+                type="button"
+                disabled={lookupBusy}
+                onClick={() => handleRunLookup(false)}
+                className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-sm font-bold shadow-lg shadow-indigo-500/20 transition-all cursor-pointer"
+              >
+                {lookupBusy ? `Researching $${sym}...` : `Run Deep Research for $${sym}`}
+              </button>
+            )}
+            <Link
+              href="/watchlist"
+              className="px-5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-sm font-semibold transition-colors"
+            >
+              View Watchlist
+            </Link>
+            <Link
+              href="/"
+              className="px-5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-sm font-semibold transition-colors"
+            >
+              &larr; Dashboard
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -332,6 +411,28 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
               <span>📊</span> Trajectory & Analytics{" "}
               <span className="group-hover:translate-x-1 transition-transform">&rarr;</span>
             </Link>
+            <button
+              type="button"
+              disabled={watchlistBusy}
+              onClick={handleToggleWatchlist}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                inWatchlist
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30"
+                  : "bg-slate-900/80 text-slate-300 border-slate-700/80 hover:text-amber-300 hover:border-amber-500/40"
+              }`}
+            >
+              <span>{inWatchlist ? "★" : "☆"}</span> {inWatchlist ? "Watching" : "Watch"}
+            </button>
+            {!reportDate && (
+              <button
+                type="button"
+                disabled={lookupBusy}
+                onClick={() => handleRunLookup(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/80 disabled:opacity-60 transition-all cursor-pointer"
+              >
+                <span>↻</span> {lookupBusy ? "Refreshing..." : "Refresh Research"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setAgentDrawerOpen(true)}
@@ -1054,7 +1155,11 @@ function ReportPageContent({ params }: { params: Promise<{ ticker: string }> }) 
               report.reconciliation_analysis ||
               report.reconciliation_actionable_insight
           ),
-          smart_money: Boolean(smOverlay?.has_data),
+          smart_money: Boolean(
+            smOverlay?.has_data ||
+              (smOverlay?.inflow_ledger?.length ?? 0) > 0 ||
+              (smOverlay?.outflow_ledger?.length ?? 0) > 0
+          ),
           retail: Boolean(retailOverlay?.has_data),
           options: Boolean(optionsData),
           valuation_news: Boolean(

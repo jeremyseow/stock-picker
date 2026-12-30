@@ -30,6 +30,16 @@ export default function SynthesisPage() {
   const [records, setRecords] = useState<SynthesisRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [watchedTickers, setWatchedTickers] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/watchlist`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items: { ticker: string }[]) =>
+        setWatchedTickers(new Set(items.map((i) => i.ticker.toUpperCase())))
+      )
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -213,7 +223,14 @@ export default function SynthesisPage() {
               {/* Header Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800/60">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-2xl font-black text-white">${r.ticker}</h2>
+                  <h2 className="text-2xl font-black text-white">
+                    ${r.ticker}
+                    {watchedTickers.has(r.ticker.toUpperCase()) && (
+                      <span title="On Watchlist" className="ml-1.5 text-amber-400 text-base">
+                        ★
+                      </span>
+                    )}
+                  </h2>
                   {getArchetypeBadge(r.archetype)}
                   {getActionBadge(r.recommended_action)}
                 </div>

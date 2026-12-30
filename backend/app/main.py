@@ -41,7 +41,13 @@ from app.crud import (
     get_closed_positions,
     get_portfolio_snapshots,
     get_position_by_id,
+    get_watchlist_item_by_ticker,
+    get_watchlist_summaries,
+    add_watchlist_item,
+    update_watchlist_item,
+    delete_watchlist_item,
 )
+from app.lookup_service import lookup_ticker, normalize_lookup_ticker
 from app.portfolio_engine import (
     get_portfolio_summary_metrics,
     close_position_manually,
@@ -301,9 +307,12 @@ async def get_ticker_report(
 
     report_date = (core_intel and core_intel.date) or (retail_rep and retail_rep.date) or (smart_money_rep and smart_money_rep.date) or (synthesis_rec and synthesis_rec.date)
 
+    in_watchlist = (await get_watchlist_item_by_ticker(db, ticker_sym)) is not None
+
     return {
         "id": (retail_rep and retail_rep.id) or (smart_money_rep and smart_money_rep.id) or (core_intel and core_intel.id),
         "ticker": ticker_sym,
+        "in_watchlist": in_watchlist,
         "company_name": company_name,
         "sector": sector,
         "industry": industry,
@@ -1233,6 +1242,97 @@ async def post_portfolio_deposit(payload: dict, db: AsyncSession = Depends(get_d
         return {"status": "success", "deposited_amount": round(float(amount), 2), "summary": summary}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+# ==========================================
+# Personal Watchlist & On-Demand Lookup API
+# ==========================================
+
+@app.get("/api/watchlist")
+async def list_watchlist(db: AsyncSession = Depends(get_db)):
+    """Return all watchlist items enriched with latest Core Intel and flow counts."""
+    return await get_watchlist_summaries(db)
+
+
+@app.post("/api/watchlist", status_code=201)
+async def create_watchlist_entry(payload: dict, db: AsyncSession = Depends(get_db)):
+    """Add a normalized ticker symbol to the personal watchlist."""
+    raw_ticker = (payload or {}).get("ticker", "")
+    ticker_sym = normalize_lookup_ticker(raw_ticker)
+    if not ticker_sym:
+        raise HTTPException(status_code=400, detail="A valid ticker symbol is required.")
+
+    existing = await get_watchlist_item_by_ticker(db, ticker_sym)
+    if existing:
+        raise HTTPException(status_code=409, detail=f"${ticker_sym} is already on your watchlist.")
+
+    notes = payload.get("notes")
+    tags = payload.get("tags") if isinstance(payload.get("tags"), list) else []
+    item = await add_watchlist_item(db, ticker=ticker_sym, notes=notes, tags=tags)
+    return {
+        "id": item.id,
+        "ticker": item.ticker,
+        "notes": item.notes,
+        "tags": list(item.tags or []),
+        "added_at": item.added_at.isoformat() if item.added_at else None,
+        "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+    }
+
+
+@app.patch("/api/watchlist/{ticker}")
+async def patch_watchlist_entry(ticker: str, payload: dict, db: AsyncSession = Depends(get_db)):
+    """Update notes and/or tags for a watchlist ticker."""
+    ticker_sym = normalize_lookup_ticker(ticker)
+    item = await get_watchlist_item_by_ticker(db, ticker_sym)
+    if not item:
+        raise HTTPException(status_code=404, detail=f"${ticker_sym} is not on your watchlist.")
+
+    update_notes = "notes" in (payload or {})
+    update_tags = "tags" in (payload or {})
+    tags_val = payload.get("tags") if update_tags and isinstance(payload.get("tags"), list) else None
+
+    updated = await update_watchlist_item(
+        db,
+        item,
+        notes=payload.get("notes") if update_notes else None,
+        tags=tags_val,
+        update_notes=update_notes,
+        update_tags=update_tags,
+    )
+    return {
+        "id": updated.id,
+        "ticker": updated.ticker,
+        "notes": updated.notes,
+        "tags": list(updated.tags or []),
+        "added_at": updated.added_at.isoformat() if updated.added_at else None,
+        "updated_at": updated.updated_at.isoformat() if updated.updated_at else None,
+    }
+
+
+@app.delete("/api/watchlist/{ticker}")
+async def remove_watchlist_entry(ticker: str, db: AsyncSession = Depends(get_db)):
+    """Remove a ticker from the personal watchlist without deleting historical reports."""
+    ticker_sym = normalize_lookup_ticker(ticker)
+    item = await get_watchlist_item_by_ticker(db, ticker_sym)
+    if not item:
+        raise HTTPException(status_code=404, detail=f"${ticker_sym} is not on your watchlist.")
+
+    await delete_watchlist_item(db, item)
+    return {"status": "deleted", "ticker": ticker_sym}
+
+
+@app.post("/api/lookup/{ticker}")
+async def lookup_ticker_endpoint(
+    ticker: str,
+    force_refresh: bool = Query(False, description="Bypass 6-hour Core Intel cache"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Run on-demand single-ticker research reusing Core Intel, Form 4, and Options."""
+    try:
+        return await lookup_ticker(ticker, db=db, force_refresh=force_refresh)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
 
 
 

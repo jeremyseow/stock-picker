@@ -12,6 +12,7 @@ from app.crud import (
     save_options_whale_report,
     get_latest_smart_money_tickers,
     get_distinct_tracked_tickers,
+    get_watchlist_tickers,
 )
 from app.models import DailyTicker, OptionsWhaleReport
 from sqlalchemy.future import select
@@ -60,6 +61,11 @@ async def run_options_pipeline(
         sm_tickers = await get_latest_smart_money_tickers(db)
         for sm in sm_tickers:
             pool.add(sm.ticker.upper())
+
+        # Union personal watchlist tickers (Option A: scanned organically, no leaderboard forcing)
+        watchlist_syms = await get_watchlist_tickers(db)
+        for sym in watchlist_syms:
+            pool.add(sym.upper())
 
         # Fallback to liquid options universe if pool is small
         for sym in DEFAULT_OPTIONS_UNIVERSE:

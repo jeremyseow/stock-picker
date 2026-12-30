@@ -110,6 +110,7 @@ stock-picker/
 │   │   ├── core_intel_engine.py     # Decoupled Core Equity Intelligence researcher & 6-hr cache
 │   │   ├── crud.py                  # Async SQLAlchemy CRUD operations & multi-table date aggregation
 │   │   ├── database.py              # Engine & async SQLite session management (anchored to backend/stock_analyzer.db)
+│   │   ├── lookup_service.py        # On-demand single-ticker lookup orchestrator (Core Intel + Form 4 + Options)
 │   │   ├── llm_schemas.py           # Pydantic schemas (CoreIntelSynthesis, RetailOverlayAnalysis, SmartMoneyReport)
 │   │   ├── main.py                  # FastAPI endpoints & Unified Master Report aggregator
 │   │   ├── market_researcher.py     # yfinance & DuckDuckGo metrics, news, and Form 4 parsers
@@ -166,6 +167,7 @@ stock-picker/
 │   │   │   ├── stats/page.tsx       # Historical Reports explorer: 3 Dedicated Tabs (Retail, Smart Money, Synthesis)
 │   │   │   ├── analytics/page.tsx   # Multi-run Ticker Analytics, trajectory chart & Archetype Lifecycle
 │   │   │   ├── portfolio/page.tsx   # Automated Paper Trading Portfolio ($100k fund, active holdings, equity curve vs SPY, trade journal)
+│   │   │   ├── watchlist/page.tsx   # Personal Watchlist & Quick Research manager (notes, tags, refresh, flow counts)
 │   │   │   └── report/[ticker]/     # Unified Master Report: Contrarian Playbook + Core Intel + Institutional Capital Flow (Inflow & Outflow Ledgers) + Options Flow Card
 │   │   ├── components/
 │   │   │   ├── Navbar.tsx           # Persistent top navigation bar across all 7 sections
@@ -222,6 +224,9 @@ stock-picker/
 10. **Decoupled Conversational Research Agent via Backend Proxy (`agent_proxy.py`)**:
    - *Choice*: Proxies conversational follow-up research from the Unified Master Report's slide-over `ResearchAgentDrawer` through `/api/agent/*` to an external `agent-router` service (`AGENT_ROUTER_URL`, default `http://localhost:8001`). The backend serializes only user-checked report sections (`synthesis`, `core`, `smart_money`, `retail`, `options`, `valuation_news`) into `agent-router`'s optional ephemeral `context` field on `POST /chat` (injected into the Router Agent's system prompt without polluting `chat_messages`), using deterministic resumable sessions (`stockpicker-{TICKER}`).
    - *Trade-off*: Keeps browser clients isolated from external service URLs and preserves clean, human-readable chat transcripts across both apps while supporting live web-search verification and graceful offline degradation when `agent-router` is stopped.
+11. **Unbiased Personal Watchlist & On-Demand Lookup (Option A)**:
+   - *Choice*: Stores personal watchlist entries in a standalone `watchlist_items` table with zero foreign keys to discovery tables. `lookup_service.py` reuses `research_core_equity_intel()` (respecting the 6-hour cache unless `?force_refresh=true`), `fetch_form4_flows_for_tickers()`, and `fetch_options_data_for_ticker()`. Daily pipelines union watchlist tickers into Form 4 flow ingestion, options scan pools, and Core Intel refresh without forcing them into `daily_tickers`, `smart_money_tickers`, `options_whale_tickers`, or `synthesis_reports`.
+   - *Trade-off*: Gives users fresh fundamentals, insider flows, and options scans for owned/tracked tickers while preserving unbiased walk-forward calibration cohorts and automated paper-trading signals.
 
 ---
 
@@ -317,6 +322,9 @@ stock-picker/
 | | `/api/portfolio/trigger-close` | POST | On-demand trigger for US Market Close exit evaluation & mark-to-market |
 | | `/api/portfolio/settings` | PATCH | Update configurable `max_positions` (slots) and `allocation_per_trade` |
 | | `/api/portfolio/deposit` | POST | Top up portfolio cash while incrementing `initial_balance` to preserve honest return % |
+| **Watchlist & Lookup** | `/api/watchlist` | GET/POST | List enriched watchlist summaries or add a normalized ticker (409 on duplicate) |
+| | `/api/watchlist/{ticker}` | PATCH/DELETE | Update notes/tags or remove a ticker from the watchlist |
+| | `/api/lookup/{ticker}` | POST | On-demand single-ticker research (`?force_refresh=true` bypasses 6h cache) |
 | **Scheduler & Health** | `/health` | GET | Health check status |
 | | `/api/scheduler/status` | GET | Live background scheduler status, registered jobs, and next run times |
 

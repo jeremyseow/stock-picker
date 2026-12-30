@@ -24,6 +24,7 @@ export default function Home() {
   const [tickers, setTickers] = useState<Ticker[]>([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [watchedTickers, setWatchedTickers] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
 
   const fetchData = () => {
@@ -45,6 +46,12 @@ export default function Home() {
 
   useEffect(() => {
     fetchData();
+    fetch(`${API_BASE}/api/watchlist`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items: { ticker: string }[]) =>
+        setWatchedTickers(new Set(items.map((i) => i.ticker.toUpperCase())))
+      )
+      .catch(() => {});
   }, []);
 
   const handleTriggerRun = async () => {
@@ -231,6 +238,11 @@ export default function Home() {
                   <div className="flex justify-between items-center gap-3 mb-3 min-w-0">
                     <h2 className="text-3xl font-black text-white group-hover:text-indigo-400 transition-colors shrink-0">
                       ${t.ticker}
+                      {watchedTickers.has(t.ticker.toUpperCase()) && (
+                        <span title="On Watchlist" className="ml-1.5 text-amber-400 text-base">
+                          ★
+                        </span>
+                      )}
                     </h2>
                     {getSmartMoneyBadge(t.smart_money_verdict)}
                   </div>

@@ -27,6 +27,7 @@ export default function SmartMoneyPage() {
   const [candidates, setCandidates] = useState<SmartMoneyCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [watchedTickers, setWatchedTickers] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = () => {
@@ -48,6 +49,12 @@ export default function SmartMoneyPage() {
 
   useEffect(() => {
     fetchData();
+    fetch(`${API_BASE}/api/watchlist`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((items: { ticker: string }[]) =>
+        setWatchedTickers(new Set(items.map((i) => i.ticker.toUpperCase())))
+      )
+      .catch(() => {});
   }, []);
 
   const handleTriggerRun = async () => {
@@ -182,6 +189,11 @@ export default function SmartMoneyPage() {
                   <div className="mb-2">
                     <h2 className="text-3xl font-black text-white group-hover:text-indigo-400 transition-colors">
                       ${c.ticker}
+                      {watchedTickers.has(c.ticker.toUpperCase()) && (
+                        <span title="On Watchlist" className="ml-1.5 text-amber-400 text-base">
+                          ★
+                        </span>
+                      )}
                     </h2>
                     <p className="text-xs text-slate-500 mt-1 truncate font-medium">
                       {c.sector} &bull; {c.industry}

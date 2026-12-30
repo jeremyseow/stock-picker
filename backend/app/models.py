@@ -677,3 +677,24 @@ class PortfolioSnapshot(Base):
 
     account = relationship("PortfolioAccount", back_populates="snapshots")
 
+
+# ==========================================
+# Personal Watchlist
+# ==========================================
+
+class WatchlistItem(Base):
+    """Standalone personal watchlist entries decoupled from discovery leaderboards."""
+    __tablename__ = "watchlist_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ticker = Column(String, nullable=False, unique=True, index=True)
+    notes = Column(String, nullable=True)
+    tags = Column(JSON, default=list)
+    added_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+

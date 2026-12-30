@@ -1,0 +1,33 @@
+{
+  "retail": {
+    "post_score_weight": 1.2,
+    "comment_score_weight": 1.0,
+    "min_mention_floor": 2,
+    "buy_upside_min_pct": 18.0
+  },
+  "smart_money": {
+    "c_suite_weight": 3.5,
+    "director_weight": 2.0,
+    "officer_weight": 1.0,
+    "cluster_3_plus_multiplier": 2.8,
+    "cluster_2_multiplier": 1.5,
+    "dollar_vol_divisor": 50000.0,
+    "dollar_vol_cap_points": 40.0,
+    "committee_match_multiplier": 3.0,
+    "conviction_tier_high": 150.0,
+    "conviction_tier_moderate": 75.0
+  },
+  "options_whale": {
+    "min_volume_oi_ratio": 2.8,
+    "min_premium_threshold": 125000.0,
+    "otm_call_max_dte": 45,
+    "otm_call_min_dte": 7,
+    "put_call_ratio_bullish_cutoff": 0.6
+  },
+  "synthesis": {
+    "stealth_timing_edge_base": 96.0,
+    "retail_decay_multiplier": 1.8,
+    "rocket_timing_edge": 50.0,
+    "retail_trap_timing_edge": 15.0
+  }
+}

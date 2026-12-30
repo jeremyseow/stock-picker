@@ -15,6 +15,7 @@ from app.crud import (
     save_insider_trades_raw,
     save_congress_trades_raw,
     build_engine2_insider_and_congress_payload,
+    get_watchlist_tickers,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,10 @@ async def run_smart_money_pipeline(limit: int = 5) -> list[dict]:
                 e1_q = select(DailyTicker.ticker).where(DailyTicker.date >= e1_ts - timedelta(minutes=5))
                 e1_syms = [s.upper() for s in (await db.execute(e1_q)).scalars().all()]
 
-            flow_targets = list(dict.fromkeys([c["ticker"].upper() for c in top_candidates] + e1_syms))
+            watchlist_syms = await get_watchlist_tickers(db)
+            flow_targets = list(
+                dict.fromkeys([c["ticker"].upper() for c in top_candidates] + e1_syms + watchlist_syms)
+            )
             form4_flows = await asyncio.to_thread(fetch_form4_flows_for_tickers, flow_targets)
 
             # Step 3: Persistence of Raw Evidence & Leaderboard Tickers

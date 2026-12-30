@@ -22,6 +22,7 @@ from app.models import (
     PortfolioAccount,
     PortfolioPosition,
     PortfolioSnapshot,
+    WatchlistItem,
 )
 from app.llm_schemas import RetailOverlayAnalysis, TrajectoryAnalysis
 from app.reddit_scraper import get_target_subreddits
@@ -1666,4 +1667,118 @@ async def get_latest_portfolio_snapshot(
     query = query.order_by(desc(PortfolioSnapshot.snapshot_date)).limit(1)
     result = await db.execute(query)
     return result.scalar_one_or_none()
+
+
+# ==========================================
+# Personal Watchlist CRUD
+# ==========================================
+
+async def get_watchlist_items(db: AsyncSession) -> list[WatchlistItem]:
+    """Retrieve all watchlist items ordered by most recently added."""
+    query = select(WatchlistItem).order_by(desc(WatchlistItem.added_at), desc(WatchlistItem.id))
+    result = await db.execute(query)
+    return list(result.scalars().all())
+
+
+async def get_watchlist_tickers(db: AsyncSession) -> list[str]:
+    """Retrieve all unique uppercase ticker symbols currently on the watchlist."""
+    query = select(WatchlistItem.ticker).order_by(WatchlistItem.ticker.asc())
+    result = await db.execute(query)
+    return [sym.upper() for sym in result.scalars().all() if sym]
+
+
+async def get_watchlist_item_by_ticker(db: AsyncSession, ticker: str) -> WatchlistItem | None:
+    """Fetch a single watchlist item by normalized uppercase ticker."""
+    query = select(WatchlistItem).where(WatchlistItem.ticker == ticker.upper()).limit(1)
+    result = await db.execute(query)
+    return result.scalar_one_or_none()
+
+
+async def add_watchlist_item(
+    db: AsyncSession,
+    ticker: str,
+    notes: str | None = None,
+    tags: list[str] | None = None,
+) -> WatchlistItem:
+    """Insert a new watchlist item with normalized uppercase ticker."""
+    now = datetime.now(timezone.utc)
+    clean_tags = [str(t).strip() for t in (tags or []) if str(t).strip()]
+    item = WatchlistItem(
+        ticker=ticker.strip().upper(),
+        notes=notes.strip() if isinstance(notes, str) and notes.strip() else None,
+        tags=clean_tags,
+        added_at=now,
+        updated_at=now,
+    )
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+async def update_watchlist_item(
+    db: AsyncSession,
+    item: WatchlistItem,
+    notes: str | None = None,
+    tags: list[str] | None = None,
+    update_notes: bool = False,
+    update_tags: bool = False,
+) -> WatchlistItem:
+    """Update mutable metadata (notes / tags) on an existing watchlist item."""
+    if update_notes:
+        item.notes = notes.strip() if isinstance(notes, str) and notes.strip() else None
+    if update_tags:
+        item.tags = [str(t).strip() for t in (tags or []) if str(t).strip()]
+    item.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+async def delete_watchlist_item(db: AsyncSession, item: WatchlistItem) -> None:
+    """Remove a watchlist item without affecting historical reports or raw tables."""
+    await db.delete(item)
+    await db.commit()
+
+
+async def get_watchlist_summaries(db: AsyncSession) -> list[dict]:
+    """Return watchlist items enriched with latest Core Intel and Form 4 / Congress counts."""
+    items = await get_watchlist_items(db)
+    summaries: list[dict] = []
+
+    for item in items:
+        sym = item.ticker.upper()
+        core = await get_latest_core_equity_report(db, sym)
+
+        form4_count_res = await db.execute(
+            select(func.count(InsiderTradesRaw.id)).where(InsiderTradesRaw.ticker == sym)
+        )
+        form4_count = int(form4_count_res.scalar_one() or 0)
+
+        congress_count_res = await db.execute(
+            select(func.count(CongressTradesRaw.id)).where(CongressTradesRaw.ticker == sym)
+        )
+        congress_count = int(congress_count_res.scalar_one() or 0)
+
+        summaries.append({
+            "id": item.id,
+            "ticker": sym,
+            "notes": item.notes,
+            "tags": list(item.tags or []),
+            "added_at": item.added_at.isoformat() if item.added_at else None,
+            "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+            "company_name": core.company_name if core else sym,
+            "sector": core.sector if core else None,
+            "industry": core.industry if core else None,
+            "current_price": core.current_price if core else None,
+            "target_price": core.target_price if core else None,
+            "risk_score": core.risk_score if core else None,
+            "last_researched_at": core.date.isoformat() if (core and core.date) else None,
+            "has_core_intel": core is not None,
+            "form4_count": form4_count,
+            "congress_count": congress_count,
+        })
+
+    return summaries
+
 
