@@ -5,41 +5,29 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from app.database import AsyncSessionLocal, init_db
-from app.crud import get_retail_reports_by_date, get_distinct_report_dates
-from app.telegram_notifier import send_daily_digest
+from app.pipeline import build_cross_engine_briefing_payload
+from app.telegram_notifier import format_cross_engine_briefing, send_cross_engine_briefing
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+
 
 async def main():
     await init_db()
     async with AsyncSessionLocal() as db:
-        dates = await get_distinct_report_dates(db)
-        if not dates:
-            print("❌ No historical reports found in database to send.")
+        picks, watchlist_snapshot, _ = await build_cross_engine_briefing_payload(db)
+        if not picks and not watchlist_snapshot:
+            print("No synthesis reports or watchlist items found in database to send.")
             return
 
-        latest_date = dates[0]
-        reports = await get_retail_reports_by_date(db, latest_date)
-        print(f"Found {len(reports)} reports from latest date ({latest_date}). Formatting digest...")
-
-        summaries = []
-        for i, r in enumerate(reports, 1):
-            summaries.append({
-                "rank": i,
-                "ticker": r.ticker,
-                "recommendation": r.recommendation,
-                "current_price": r.current_price,
-                "target_price": r.target_price,
-                "smart_money_verdict": r.smart_money_verdict,
-                "actionable_insight": r.reconciliation_actionable_insight
-            })
-
-        print("Dispatching digest to Telegram...")
-        success = await send_daily_digest(summaries)
+        print(f"Previewing Cross-Engine Daily Briefing ({len(picks)} picks, {len(watchlist_snapshot)} watchlist):\n")
+        print(format_cross_engine_briefing(picks, watchlist_snapshot=watchlist_snapshot))
+        print("\nDispatching briefing to Telegram...")
+        success = await send_cross_engine_briefing(picks, watchlist_snapshot=watchlist_snapshot)
         if success:
             print("[SUCCESS] Telegram notification delivered successfully! Check your Telegram chat.")
         else:
-            print("[FAILED] Failed to send Telegram message. Please check your TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in backend/.env.")
+            print("[FAILED] Failed to send Telegram message. Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in backend/.env.")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

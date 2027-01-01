@@ -337,6 +337,7 @@ async def execute_market_open_orders(
         executed.append({
             "position_id": pos.id,
             "ticker": sym,
+            "archetype": candidate["archetype"],
             "shares": shares,
             "entry_price": pos.entry_price,
             "stop_loss": pos.stop_loss_price,
@@ -439,6 +440,7 @@ async def evaluate_market_close_exits(
                 "ticker": closed.ticker,
                 "exit_reason": closed.exit_reason,
                 "exit_price": closed.exit_price,
+                "holding_days": closed.holding_days,
                 "realized_pnl": closed.realized_pnl,
                 "return_pct": closed.return_pct,
                 "excess_alpha_pct": closed.excess_alpha_pct,

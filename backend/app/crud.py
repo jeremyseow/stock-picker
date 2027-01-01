@@ -1782,3 +1782,59 @@ async def get_watchlist_summaries(db: AsyncSession) -> list[dict]:
     return summaries
 
 
+async def get_new_watchlist_filings_since(
+    db: AsyncSession,
+    since_utc: datetime,
+) -> list[dict]:
+    """Return Form 4 and Congressional filings captured at/after since_utc for watchlist tickers."""
+    watchlist_syms = await get_watchlist_tickers(db)
+    if not watchlist_syms:
+        return []
+
+    cutoff = since_utc.replace(tzinfo=None) if since_utc.tzinfo else since_utc
+    filings: list[dict] = []
+
+    f4_q = (
+        select(InsiderTradesRaw)
+        .where(
+            func.upper(InsiderTradesRaw.ticker).in_(watchlist_syms),
+            InsiderTradesRaw.captured_at >= cutoff,
+        )
+        .order_by(desc(InsiderTradesRaw.captured_at))
+    )
+    for row in (await db.execute(f4_q)).scalars().all():
+        filings.append({
+            "source": "Form 4",
+            "ticker": row.ticker.upper(),
+            "transaction_type": (row.transaction_type or "TRADE").upper(),
+            "filer": row.insider_name or "Unknown",
+            "role": row.position or "",
+            "shares": row.shares,
+            "price": row.price,
+            "value": row.total_value,
+            "filing_date": row.filing_date or row.trade_date or "N/A",
+        })
+
+    cg_q = (
+        select(CongressTradesRaw)
+        .where(
+            func.upper(CongressTradesRaw.ticker).in_(watchlist_syms),
+            CongressTradesRaw.captured_at >= cutoff,
+        )
+        .order_by(desc(CongressTradesRaw.captured_at))
+    )
+    for row in (await db.execute(cg_q)).scalars().all():
+        filings.append({
+            "source": "Congress",
+            "ticker": row.ticker.upper(),
+            "transaction_type": (row.transaction_type or "TRADE").upper(),
+            "filer": row.politician_name or "Unknown",
+            "role": f"{row.chamber or ''} {row.party or ''}".strip(),
+            "amount_range": row.amount_range,
+            "filing_date": row.filing_date or row.trade_date or "N/A",
+        })
+
+    return filings
+
+
+

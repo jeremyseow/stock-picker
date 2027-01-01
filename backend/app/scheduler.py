@@ -6,7 +6,16 @@ from dotenv import load_dotenv
 
 from app.pipeline import run_full_pipeline
 from app.database import AsyncSessionLocal
-from app.portfolio_engine import execute_market_open_orders, evaluate_market_close_exits
+from app.portfolio_engine import (
+    execute_market_open_orders,
+    evaluate_market_close_exits,
+    get_portfolio_summary_metrics,
+)
+from app.crud import get_latest_portfolio_snapshot
+from app.telegram_notifier import (
+    send_portfolio_open_alert,
+    send_portfolio_close_alert,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +42,16 @@ async def market_open_execution_job():
     try:
         async with AsyncSessionLocal() as session:
             res = await execute_market_open_orders(session)
+            executed = res.get("executed") or []
             logger.info(f"Market open execution completed: {res.get('executed_count', 0)} orders executed.")
+            if executed:
+                summary = await get_portfolio_summary_metrics(session)
+                await send_portfolio_open_alert(
+                    executed=executed,
+                    open_positions_count=summary.get("open_positions_count", 0),
+                    max_positions=summary.get("max_positions", 10),
+                    cash_balance=summary.get("cash_balance", 0.0),
+                )
     except Exception as e:
         logger.exception(f"Error executing scheduled market open orders: {e}")
 
@@ -44,7 +62,15 @@ async def market_close_evaluation_job():
     try:
         async with AsyncSessionLocal() as session:
             res = await evaluate_market_close_exits(session)
+            closed_positions = res.get("closed_positions") or []
             logger.info(f"Market close evaluation completed: {res.get('closed_count', 0)} closed, {res.get('updated_count', 0)} updated.")
+            summary = await get_portfolio_summary_metrics(session)
+            latest_snap = await get_latest_portfolio_snapshot(session)
+            await send_portfolio_close_alert(
+                closed_positions=closed_positions,
+                summary=summary,
+                spy_return_pct=latest_snap.spy_return_pct if latest_snap else None,
+            )
     except Exception as e:
         logger.exception(f"Error evaluating scheduled market close exits: {e}")
 

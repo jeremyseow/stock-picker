@@ -14,7 +14,6 @@ from app.crud import (
     save_retail_sentiment_report,
     get_smart_money_verdict_for_ticker,
 )
-from app.telegram_notifier import send_daily_digest
 
 logger = logging.getLogger(__name__)
 _retail_pipeline_lock = asyncio.Lock()
@@ -27,7 +26,6 @@ async def run_retail_pipeline():
     2. Extracts and scores trending tickers.
     3. Persists raw social signals to retail_social_raw and daily_tickers.
     4. Attaches Core Equity Intel and generates Retail Sentiment Reports.
-    5. Dispatches Telegram daily digest.
     """
     if _retail_pipeline_lock.locked():
         logger.warning("Engine 1 (Retail Momentum) is already running. Skipping concurrent run.")
@@ -111,7 +109,4 @@ async def run_retail_pipeline():
                     "actionable_insight": report.reconciliation_actionable_insight,
                 })
                 
-        logger.info("Step 6: Sending Telegram daily digest...")
-        await send_daily_digest(processed_summaries)
-
         logger.info("Retail pipeline completed successfully!")
